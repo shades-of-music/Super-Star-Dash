@@ -435,6 +435,10 @@ alert("as with all of my projects, i would like to remind you that God loves you
 	}
 
 	document.addEventListener('keydown', (event) => {
+	  if (document.querySelector('dialog[open]') ||
+		  (event.target instanceof HTMLElement && event.target.matches('input, textarea, select, [contenteditable="true"]'))) {
+		return;
+	  }
 	  if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(event.key)) {
 		event.preventDefault();
 	  }
@@ -510,3 +514,228 @@ function toggleMenu() {
   menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
   container.classList.toggle('change');
 }
+
+const SUPABASE_URL = 'https://amfiriehsxnkchazvhmg.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Bhb4irM18y36q4hF2CQsAg_HsaTwQXZ';
+const SESSION_STORAGE_KEY = 'starDashAuthSession';
+const profileDialog = document.getElementById('profileDialog');
+const profileButton = document.getElementById('profileButton');
+const profileStatus = document.getElementById('profileStatus');
+const signedOutProfile = document.getElementById('signedOutProfile');
+const signedInProfile = document.getElementById('signedInProfile');
+const authForm = document.getElementById('authForm');
+const displayNameField = document.getElementById('displayNameField');
+const displayNameInput = document.getElementById('displayNameInput');
+const emailInput = document.getElementById('emailInput');
+const passwordInput = document.getElementById('passwordInput');
+const profileDisplayName = document.getElementById('profileDisplayName');
+const profileEmail = document.getElementById('profileEmail');
+const authSubmitButton = document.getElementById('authSubmitButton');
+const signInModeButton = document.getElementById('signInModeButton');
+const createModeButton = document.getElementById('createModeButton');
+const signOutButton = document.getElementById('signOutButton');
+let authMode = 'sign-in';
+let authSession = null;
+
+class AuthRequestError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'AuthRequestError';
+    this.status = status;
+  }
+}
+
+async function authRequest(path, { method = 'POST', body, accessToken } = {}) {
+  const headers = {
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    Accept: 'application/json'
+  };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetch(`${SUPABASE_URL}/auth/v1${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const responseBody = response.status === 204 ? null : await response.json();
+
+  if (!response.ok) {
+    const message = responseBody?.message || responseBody?.msg || responseBody?.error_description || 'Authentication request failed.';
+    throw new AuthRequestError(message, response.status);
+  }
+  return responseBody;
+}
+
+function saveAuthSession(session) {
+  authSession = session;
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  renderProfile();
+}
+
+function renderProfile() {
+  const isSignedIn = Boolean(authSession?.user);
+  signedOutProfile.hidden = isSignedIn;
+  signedInProfile.hidden = !isSignedIn;
+  profileButton.textContent = isSignedIn ? 'Profile' : 'Log in';
+
+  if (isSignedIn) {
+    const user = authSession.user;
+    profileDisplayName.textContent = user.user_metadata?.display_name || user.user_metadata?.name || user.email || 'Player';
+    profileEmail.textContent = user.email || '';
+  }
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const creatingAccount = mode === 'sign-up';
+  displayNameField.hidden = !creatingAccount;
+  displayNameInput.required = creatingAccount;
+  passwordInput.autocomplete = creatingAccount ? 'new-password' : 'current-password';
+  authSubmitButton.textContent = creatingAccount ? 'Create account' : 'Sign in';
+  signInModeButton.classList.toggle('active', !creatingAccount);
+  createModeButton.classList.toggle('active', creatingAccount);
+  signInModeButton.setAttribute('aria-pressed', String(!creatingAccount));
+  createModeButton.setAttribute('aria-pressed', String(creatingAccount));
+  profileStatus.textContent = creatingAccount
+    ? 'Create an account to save your profile. You will then get a confirmation email from Supabase.com'
+    : 'Sign in to view your profile.';
+}
+
+async function refreshAuthSession(refreshToken) {
+  const session = await authRequest('/token?grant_type=refresh_token', {
+    body: { refresh_token: refreshToken }
+  });
+  return {
+    ...session,
+    expires_at: Math.floor(Date.now() / 1000) + session.expires_in
+  };
+}
+
+profileButton.addEventListener('click', () => {
+  document.getElementById('menu').style.display = 'none';
+  document.querySelector('.container').classList.remove('change');
+  renderProfile();
+  profileDialog.showModal();
+});
+
+document.getElementById('closeProfileButton').addEventListener('click', () => {
+  profileDialog.close();
+});
+
+signInModeButton.addEventListener('click', () => setAuthMode('sign-in'));
+createModeButton.addEventListener('click', () => setAuthMode('sign-up'));
+
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  authSubmitButton.disabled = true;
+  profileStatus.textContent = authMode === 'sign-up' ? 'Creating your account…' : 'Signing in…';
+
+  try {
+    if (authMode === 'sign-up') {
+      const signup = await authRequest('/signup', {
+        body: {
+          email: emailInput.value.trim(),
+          password: passwordInput.value,
+          data: { display_name: displayNameInput.value.trim() }
+        }
+      });
+
+      if (signup.access_token) {
+        saveAuthSession({
+          ...signup,
+          expires_at: Math.floor(Date.now() / 1000) + signup.expires_in
+        });
+        profileStatus.textContent = 'Your account is ready.';
+      } else {
+        setAuthMode('sign-in');
+        profileStatus.textContent = 'Account created. Check your email to confirm it, then sign in.';
+      }
+    } else {
+      const session = await authRequest('/token?grant_type=password', {
+        body: {
+          email: emailInput.value.trim(),
+          password: passwordInput.value
+        }
+      });
+      saveAuthSession({
+        ...session,
+        expires_at: Math.floor(Date.now() / 1000) + session.expires_in
+      });
+      profileStatus.textContent = 'Signed in successfully.';
+    }
+    passwordInput.value = '';
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to complete the authentication request.';
+  } finally {
+    authSubmitButton.disabled = false;
+  }
+});
+
+signOutButton.addEventListener('click', async () => {
+  signOutButton.disabled = true;
+  profileStatus.textContent = 'Signing out…';
+  try {
+    await authRequest('/logout', { accessToken: authSession.access_token });
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    authSession = null;
+    renderProfile();
+    setAuthMode('sign-in');
+    profileStatus.textContent = 'You have signed out.';
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to sign out.';
+  } finally {
+    signOutButton.disabled = false;
+  }
+});
+
+async function restoreAuthSession() {
+  const storedSession = localStorage.getItem(SESSION_STORAGE_KEY);
+  if (!storedSession) return;
+
+  const session = JSON.parse(storedSession);
+  if (!session.access_token || !session.refresh_token || !session.user) {
+    localStorage.removeItem(SESSION_STORAGE_KEY);
+    return;
+  }
+  authSession = session;
+  renderProfile();
+
+  try {
+    if (session.expires_at <= Math.floor(Date.now() / 1000) + 60) {
+      const refreshed = await refreshAuthSession(session.refresh_token);
+      refreshed.user = session.user;
+      saveAuthSession(refreshed);
+    } else {
+      const user = await authRequest('/user', {
+        method: 'GET',
+        accessToken: session.access_token
+      });
+      saveAuthSession({ ...session, user });
+    }
+  } catch (error) {
+    if (error instanceof AuthRequestError && error.status === 401) {
+      try {
+        const refreshed = await refreshAuthSession(session.refresh_token);
+        refreshed.user = session.user;
+        saveAuthSession(refreshed);
+      } catch (refreshError) {
+        if (refreshError instanceof AuthRequestError && [400, 401, 403].includes(refreshError.status)) {
+          localStorage.removeItem(SESSION_STORAGE_KEY);
+          authSession = null;
+          renderProfile();
+          profileStatus.textContent = `Your session expired: ${refreshError.message}`;
+        } else {
+          profileStatus.textContent = `Unable to verify your session: ${refreshError.message}`;
+        }
+      }
+    } else {
+      profileStatus.textContent = `Unable to verify your session: ${error.message}`;
+    }
+  }
+}
+
+setAuthMode('sign-in');
+restoreAuthSession().catch((error) => {
+  profileStatus.textContent = `Unable to restore your profile: ${error.message}`;
+});

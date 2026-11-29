@@ -268,6 +268,124 @@ span{
   background: #555;
 }
 
+.menu-profile-button {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.profile-dialog {
+  width: min(92vw, 430px);
+  padding: 24px;
+  color: var(--text);
+  background: #141d35;
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  font-family: Space Mono, monospace;
+}
+
+.profile-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.profile-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile-dialog-header h2 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+
+.dialog-close {
+  padding: 4px 10px;
+  font-size: 1.5rem;
+}
+
+.profile-status {
+  min-height: 1.5em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.auth-mode-buttons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.auth-mode-button {
+  flex: 1;
+  background: #263757;
+  color: var(--text);
+}
+
+.auth-mode-button.active {
+  background: linear-gradient(135deg, var(--accent), #58a6ff);
+  color: #06121f;
+}
+
+.profile-field {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0;
+  color: var(--muted);
+  text-align: left;
+}
+
+.profile-field[hidden] {
+  display: none;
+}
+
+.profile-field input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: #0b1020;
+  color: var(--text);
+  font: inherit;
+}
+
+.profile-field input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.auth-submit-button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.auth-submit-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.profile-label,
+.profile-email,
+.profile-note {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.profile-display-name {
+  margin: 4px 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.profile-note {
+  margin: 22px 0 0;
+  font-size: 0.75rem;
+}
+
 .change .bar1 { transform: translate(0, 11px) rotate(-45deg); }
 .change .bar2 { opacity: 0; }
 .change .bar3 { transform: translate(0, -11px) rotate(45deg); }
