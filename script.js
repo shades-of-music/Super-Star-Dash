@@ -517,6 +517,7 @@ function toggleMenu() {
 
 const SUPABASE_URL = 'https://amfiriehsxnkchazvhmg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Bhb4irM18y36q4hF2CQsAg_HsaTwQXZ';
+const AUTH_REDIRECT_URL = 'https://superstardash.netlify.app/';
 const SESSION_STORAGE_KEY = 'starDashAuthSession';
 const profileDialog = document.getElementById('profileDialog');
 const profileButton = document.getElementById('profileButton');
@@ -531,6 +532,7 @@ const passwordInput = document.getElementById('passwordInput');
 const profileDisplayName = document.getElementById('profileDisplayName');
 const profileEmail = document.getElementById('profileEmail');
 const authSubmitButton = document.getElementById('authSubmitButton');
+const resendConfirmationButton = document.getElementById('resendConfirmationButton');
 const signInModeButton = document.getElementById('signInModeButton');
 const createModeButton = document.getElementById('createModeButton');
 const signOutButton = document.getElementById('signOutButton');
@@ -589,6 +591,7 @@ function renderProfile() {
 function setAuthMode(mode) {
   authMode = mode;
   const creatingAccount = mode === 'sign-up';
+  resendConfirmationButton.hidden = true;
   displayNameField.hidden = !creatingAccount;
   displayNameInput.required = creatingAccount;
   passwordInput.autocomplete = creatingAccount ? 'new-password' : 'current-password';
@@ -598,7 +601,7 @@ function setAuthMode(mode) {
   signInModeButton.setAttribute('aria-pressed', String(!creatingAccount));
   createModeButton.setAttribute('aria-pressed', String(creatingAccount));
   profileStatus.textContent = creatingAccount
-    ? 'Create an account to save your profile. You will then get a confirmation email from Supabase.com'
+    ? 'Create an account to save your profile. You will then get a confirmation email from Supabase.com.'
     : 'Sign in to view your profile.';
 }
 
@@ -633,7 +636,7 @@ authForm.addEventListener('submit', async (event) => {
 
   try {
     if (authMode === 'sign-up') {
-      const signup = await authRequest('/signup', {
+      const signup = await authRequest(`/signup?redirect_to=${encodeURIComponent(AUTH_REDIRECT_URL)}`, {
         body: {
           email: emailInput.value.trim(),
           password: passwordInput.value,
@@ -649,6 +652,7 @@ authForm.addEventListener('submit', async (event) => {
         profileStatus.textContent = 'Your account is ready.';
       } else {
         setAuthMode('sign-in');
+        resendConfirmationButton.hidden = false;
         profileStatus.textContent = 'Account created. Check your email to confirm it, then sign in.';
       }
     } else {
@@ -669,6 +673,25 @@ authForm.addEventListener('submit', async (event) => {
     profileStatus.textContent = error.message || 'Unable to complete the authentication request.';
   } finally {
     authSubmitButton.disabled = false;
+  }
+});
+
+resendConfirmationButton.addEventListener('click', async () => {
+  resendConfirmationButton.disabled = true;
+  profileStatus.textContent = 'Requesting a new confirmation email…';
+  try {
+    await authRequest('/resend', {
+      body: {
+        type: 'signup',
+        email: emailInput.value.trim(),
+        options: { emailRedirectTo: AUTH_REDIRECT_URL }
+      }
+    });
+    profileStatus.textContent = 'If that account needs confirmation, a new link has been sent. Check your inbox and spam folder.';
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to resend the confirmation email.';
+  } finally {
+    resendConfirmationButton.disabled = false;
   }
 });
 
