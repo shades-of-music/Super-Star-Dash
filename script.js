@@ -4,22 +4,83 @@
 	const livesEl = document.getElementById('lives');
 	const bestEl = document.getElementById('best');
 	const restartBtn = document.getElementById('restartBtn');
+	const backgroundMusic = document.getElementById('backgroundMusic');
+	const musicTrackLabel = document.getElementById('musicTrackLabel');
+	const musicTracks = [
+	  { title: 'Zeli - Hold It Up To The Light', src: 'audio/zeli-hold-it-up-to-the-light.mp3' },
+	  { title: 'Andromedik & Murdock - Light (feat. Dualistic) [NCS Release]', src: 'audio/andromedik-murdock-light-ncs.mp3' }
+	];
 
 	let audioCtx = null;
+	let masterGain = null;
+	let musicEnabled = localStorage.getItem('starDodgeMusic') !== 'off';
+	const savedNextTrackIndex = Number(localStorage.getItem('starDodgeNextMusicTrack'));
+	let nextMusicTrackIndex = Number.isInteger(savedNextTrackIndex) &&
+	  savedNextTrackIndex >= 0 &&
+	  savedNextTrackIndex < musicTracks.length
+		? savedNextTrackIndex
+		: 0;
+	backgroundMusic.muted = !musicEnabled;
+	backgroundMusic.volume = 0.35;
+	musicTrackLabel.textContent = `Next game: ${musicTracks[nextMusicTrackIndex].title}`;
+
+	function getAudioContext() {
+	  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+	  if (!masterGain) {
+		masterGain = audioCtx.createGain();
+		masterGain.gain.value = musicEnabled ? 1 : 0;
+		masterGain.connect(audioCtx.destination);
+	  }
+	  if (audioCtx.state === 'suspended') audioCtx.resume();
+	  return audioCtx;
+	}
+
+	function startMusic() {
+	  if (!musicEnabled || game.state !== 'playing') return;
+	  const playback = backgroundMusic.play();
+	  if (playback) {
+		playback.catch((error) => console.error('Unable to play background music:', error));
+	  }
+	}
+
+	function stopMusic() {
+	  backgroundMusic.pause();
+	}
+
+	function setMusicEnabled(enabled) {
+	  musicEnabled = enabled;
+	  localStorage.setItem('starDodgeMusic', enabled ? 'on' : 'off');
+	  backgroundMusic.muted = !enabled;
+	  if (audioCtx && masterGain) {
+		masterGain.gain.setValueAtTime(enabled ? 1 : 0, audioCtx.currentTime);
+	  }
+	  const button = document.getElementById('musicToggleButton');
+	  if (button) {
+		button.textContent = enabled ? 'Music: On' : 'Music: Off';
+		button.setAttribute('aria-pressed', String(enabled));
+	  }
+	  if (enabled) {
+		if (game.state === 'playing') startMusic();
+	  } else {
+		stopMusic();
+	  }
+	}
+
 	function playTinkle() {
 	  try {
-		if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-		const osc = audioCtx.createOscillator();
-		const gain = audioCtx.createGain();
+		if (!musicEnabled) return;
+		const context = getAudioContext();
+		const osc = context.createOscillator();
+		const gain = context.createGain();
 		osc.type = 'sine';
-		osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-		osc.frequency.exponentialRampToValueAtTime(1760, audioCtx.currentTime + 0.3);
-		gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-		gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+		osc.frequency.setValueAtTime(880, context.currentTime);
+		osc.frequency.exponentialRampToValueAtTime(1760, context.currentTime + 0.3);
+		gain.gain.setValueAtTime(0.2, context.currentTime);
+		gain.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.3);
 		osc.connect(gain);
-		gain.connect(audioCtx.destination);
+		gain.connect(masterGain);
 		osc.start();
-		osc.stop(audioCtx.currentTime + 0.3);
+		osc.stop(context.currentTime + 0.3);
 	  } catch (e) {}
 	}
 
@@ -76,11 +137,21 @@
 	function startGame() {
 	  resetGame();
 	  game.state = 'playing';
+	  const selectedTrackIndex = nextMusicTrackIndex;
+	  const selectedTrack = musicTracks[selectedTrackIndex];
+	  backgroundMusic.src = selectedTrack.src;
+	  backgroundMusic.load();
+	  musicTrackLabel.textContent = `${musicEnabled ? 'Now playing' : 'Selected track'}: ${selectedTrack.title}`;
+	  nextMusicTrackIndex = (selectedTrackIndex + 1) % musicTracks.length;
+	  localStorage.setItem('starDodgeNextMusicTrack', String(nextMusicTrackIndex));
+	  startMusic();
 	  requestAnimationFrame(loop);
 	}
 
 	function endGame() {
 	  game.state = 'gameover';
+	  stopMusic();
+	  musicTrackLabel.textContent = `Next song: ${musicTracks[nextMusicTrackIndex].title}`;
 	  if (game.score > game.best) {
 		game.best = game.score;
 		localStorage.setItem('starDodgeBest', String(game.best));
@@ -521,6 +592,14 @@ function setMenuOpen(isOpen) {
   toggle.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
 }
 document.getElementById('menuToggleButton').addEventListener('click', toggleMenu);
+
+const musicToggleButton = document.getElementById('musicToggleButton');
+musicToggleButton.textContent = musicEnabled ? 'Music: On' : 'Music: Off';
+musicToggleButton.setAttribute('aria-pressed', String(musicEnabled));
+musicToggleButton.addEventListener('click', () => {
+  setMenuOpen(true);
+  setMusicEnabled(!musicEnabled);
+});
 
 function toggleForm() {
   const form = document.getElementById('contactForm');

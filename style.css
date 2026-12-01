@@ -321,7 +321,7 @@ span{
   display: block;
   width: 100%;
   border: 0;
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
   box-shadow: none;
   font: inherit;
@@ -339,6 +339,30 @@ span{
 .menu-profile-button {
   width: 100%;
   margin-top: 6px;
+}
+
+.menu-music-track {
+  margin: 6px 10px;
+  color: white;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.menu-music-button {
+  width: 100%;
+  margin: 6px 0;
+  background: transparent;
+  color: white;
+  box-shadow: none;
+  border-radius: 10px;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.menu-music-button:hover {
+  background: #555;
+  transform: none;
 }
 
 .profile-dialog {
