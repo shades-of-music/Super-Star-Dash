@@ -1142,7 +1142,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
         (row.image_path || null) === currentMessages[index].imagePath
       )
     ) {
-      communityStatus.textContent = 'Public chat updates every 5 seconds.';
+      communityStatus.textContent = '.';
       return;
     }
 
@@ -1152,7 +1152,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
       empty.className = 'profile-note';
       empty.textContent = 'No messages yet. Start the conversation!';
       chatMessages.append(empty);
-      communityStatus.textContent = 'Public chat updates every 5 seconds.';
+      communityStatus.textContent = '.';
       return;
     }
     orderedRows.forEach((row) => {
@@ -1217,7 +1217,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
     } else {
       chatMessages.scrollTop = previousScrollTop;
     }
-    communityStatus.textContent = 'Public chat updates every 5 seconds.';
+    communityStatus.textContent = '.';
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
   }
