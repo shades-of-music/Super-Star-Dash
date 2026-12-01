@@ -562,6 +562,9 @@ const confirmPasswordInput = document.getElementById('confirmPasswordInput');
 const passwordResetSubmitButton = document.getElementById('passwordResetSubmitButton');
 const profileDisplayName = document.getElementById('profileDisplayName');
 const profileEmail = document.getElementById('profileEmail');
+const profileNameForm = document.getElementById('profileNameForm');
+const profileNameInput = document.getElementById('profileNameInput');
+const profileNameSubmitButton = document.getElementById('profileNameSubmitButton');
 const authSubmitButton = document.getElementById('authSubmitButton');
 const resendConfirmationButton = document.getElementById('resendConfirmationButton');
 const signInModeButton = document.getElementById('signInModeButton');
@@ -642,6 +645,9 @@ async function dataRequest(table, query = '', { method = 'GET', body, prefer } =
   }
   if (!response.ok) {
     const message = responseBody?.message || responseBody?.details || responseBody?.hint || 'Community request failed.';
+    if (response.status === 401) {
+      clearAuthSession();
+    }
     throw new Error(message);
   }
   return responseBody;
@@ -788,6 +794,26 @@ function saveAuthSession(session) {
   updateChatAccess();
 }
 
+function clearAuthSession(statusMessage) {
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  authSession = null;
+  passwordRecoverySession = null;
+  renderProfile();
+  updateChatAccess();
+  if (statusMessage) profileStatus.textContent = statusMessage;
+}
+
+function getJwtExpiration(accessToken) {
+  try {
+    const encodedPayload = accessToken.split('.')[1];
+    if (!encodedPayload) return null;
+    const payload = JSON.parse(atob(encodedPayload.replace(/-/g, '+').replace(/_/g, '/')));
+    return Number.isInteger(payload.exp) ? payload.exp : null;
+  } catch {
+    return null;
+  }
+}
+
 function renderProfile() {
   const isSignedIn = Boolean(authSession?.user);
   signedOutProfile.hidden = isSignedIn;
@@ -797,8 +823,10 @@ function renderProfile() {
 
   if (isSignedIn) {
     const user = authSession.user;
-    profileDisplayName.textContent = user.user_metadata?.display_name || user.user_metadata?.name || user.email || 'Player';
+    const displayName = getDisplayName(user);
+    profileDisplayName.textContent = displayName;
     profileEmail.textContent = user.email || '';
+    profileNameInput.value = displayName;
   }
 }
 
@@ -850,6 +878,7 @@ async function refreshAuthSession(refreshToken) {
   });
   return {
     ...session,
+    refresh_token: session.refresh_token || refreshToken,
     expires_at: Math.floor(Date.now() / 1000) + session.expires_in
   };
 }
@@ -886,6 +915,52 @@ profilePasswordResetButton.addEventListener('click', () => {
 
 document.getElementById('closeProfileButton').addEventListener('click', () => {
   profileDialog.close();
+});
+
+profileNameForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const username = profileNameInput.value.trim();
+  if (!username) {
+    profileStatus.textContent = 'Username cannot be empty.';
+    profileNameInput.focus();
+    return;
+  }
+  if (!authSession?.user) {
+    clearAuthSession('Your session has expired. Please sign in again.');
+    return;
+  }
+
+  profileNameSubmitButton.disabled = true;
+  profileStatus.textContent = 'Updating your username…';
+  try {
+    const user = await authRequest('/user', {
+      method: 'PUT',
+      accessToken: authSession.access_token,
+      body: {
+        data: {
+          ...authSession.user.user_metadata,
+          display_name: username
+        }
+      }
+    });
+    if (!user?.id) throw new Error('Supabase did not return the updated profile.');
+
+    saveAuthSession({ ...authSession, user });
+    try {
+      await dataRequest('player_scores', `user_id=eq.${encodeURIComponent(user.id)}`, {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: { display_name: username }
+      });
+      profileStatus.textContent = 'Username updated.';
+    } catch (error) {
+      profileStatus.textContent = `Username updated, but the leaderboard name could not be updated: ${communityErrorMessage(error)}`;
+    }
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to update your username.';
+  } finally {
+    profileNameSubmitButton.disabled = false;
+  }
 });
 
 footerToggleButton.addEventListener('click', () => {
@@ -1085,15 +1160,16 @@ signOutButton.addEventListener('click', async () => {
   signOutButton.disabled = true;
   profileStatus.textContent = 'Signing out…';
   try {
-    await authRequest('/logout', { accessToken: authSession.access_token });
-    localStorage.removeItem(SESSION_STORAGE_KEY);
-    authSession = null;
-    renderProfile();
-    updateChatAccess();
+    if (authSession?.access_token) {
+      await authRequest('/logout', { accessToken: authSession.access_token });
+    }
+    clearAuthSession();
     setAuthMode('sign-in');
     profileStatus.textContent = 'You have signed out.';
   } catch (error) {
-    profileStatus.textContent = error.message || 'Unable to sign out.';
+    clearAuthSession();
+    setAuthMode('sign-in');
+    profileStatus.textContent = 'Signed out locally. Your session has expired or is no longer valid.';
   } finally {
     signOutButton.disabled = false;
   }
@@ -1103,16 +1179,24 @@ async function restoreAuthSession() {
   const storedSession = localStorage.getItem(SESSION_STORAGE_KEY);
   if (!storedSession) return;
 
-  const session = JSON.parse(storedSession);
-  if (!session.access_token || !session.refresh_token || !session.user) {
-    localStorage.removeItem(SESSION_STORAGE_KEY);
+  let session;
+  try {
+    session = JSON.parse(storedSession);
+  } catch {
+    clearAuthSession();
     return;
   }
-  authSession = session;
-  renderProfile();
+  if (!session.access_token || !session.refresh_token || !session.user) {
+    clearAuthSession();
+    return;
+  }
 
   try {
-    if (session.expires_at <= Math.floor(Date.now() / 1000) + 60) {
+    const jwtExpiration = getJwtExpiration(session.access_token);
+    const expiresAt = Number.isInteger(session.expires_at)
+      ? session.expires_at
+      : jwtExpiration;
+    if (!jwtExpiration || (expiresAt && expiresAt <= Math.floor(Date.now() / 1000) + 60)) {
       const refreshed = await refreshAuthSession(session.refresh_token);
       refreshed.user = session.user;
       saveAuthSession(refreshed);
@@ -1131,16 +1215,13 @@ async function restoreAuthSession() {
         saveAuthSession(refreshed);
       } catch (refreshError) {
         if (refreshError instanceof AuthRequestError && [400, 401, 403].includes(refreshError.status)) {
-          localStorage.removeItem(SESSION_STORAGE_KEY);
-          authSession = null;
-          renderProfile();
-          profileStatus.textContent = `Your session expired: ${refreshError.message}`;
+          clearAuthSession('Your session expired. Please sign in again.');
         } else {
           profileStatus.textContent = `Unable to verify your session: ${refreshError.message}`;
         }
       }
     } else {
-      profileStatus.textContent = `Unable to verify your session: ${error.message}`;
+      clearAuthSession('Unable to verify your session. Please sign in again.');
     }
   }
 }

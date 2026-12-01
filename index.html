@@ -114,6 +114,13 @@
       <p class="profile-label">Signed in as</p>
       <p id="profileDisplayName" class="profile-display-name"></p>
       <p id="profileEmail" class="profile-email"></p>
+      <form id="profileNameForm">
+        <label class="profile-field" for="profileNameInput">
+          Username
+          <input id="profileNameInput" name="username" type="text" autocomplete="nickname" maxlength="40" required>
+        </label>
+        <button id="profileNameSubmitButton" class="auth-submit-button" type="submit">Save username</button>
+      </form>
       <button id="profilePasswordResetButton" class="forgot-password-button" type="button">Email me a password reset link</button>
       <button id="signOutButton" class="auth-submit-button" type="button">Sign out</button>
     </section>
