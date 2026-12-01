@@ -474,6 +474,38 @@ span{
   opacity: 0.65;
 }
 
+.auth-provider-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.auth-provider-divider::before,
+.auth-provider-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(137, 167, 255, 0.35);
+}
+
+.auth-provider-divider span {
+  color: var(--muted);
+}
+
+.auth-provider-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.auth-provider-button {
+  flex: 1;
+  background: #263757;
+  color: var(--text);
+}
+
 .forgot-password-button {
   display: block;
   margin: 10px auto 0;

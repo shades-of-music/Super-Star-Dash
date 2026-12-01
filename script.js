@@ -696,6 +696,9 @@ const profileStatus = document.getElementById('profileStatus');
 const signedOutProfile = document.getElementById('signedOutProfile');
 const signedInProfile = document.getElementById('signedInProfile');
 const authForm = document.getElementById('authForm');
+const oauthSignInOptions = document.getElementById('oauthSignInOptions');
+const githubSignInButton = document.getElementById('githubSignInButton');
+const microsoftSignInButton = document.getElementById('microsoftSignInButton');
 const authModeButtons = document.getElementById('authModeButtons');
 const displayNameField = document.getElementById('displayNameField');
 const displayNameInput = document.getElementById('displayNameInput');
@@ -1229,6 +1232,7 @@ function showSignInForm(statusMessage) {
   passwordRecoverySession = null;
   authModeButtons.hidden = false;
   authForm.hidden = false;
+  oauthSignInOptions.hidden = false;
   forgotPasswordButton.hidden = false;
   passwordResetForm.hidden = true;
   passwordResetForm.reset();
@@ -1240,6 +1244,7 @@ function showPasswordResetForm(session) {
   passwordRecoverySession = session;
   authModeButtons.hidden = true;
   authForm.hidden = true;
+  oauthSignInOptions.hidden = true;
   forgotPasswordButton.hidden = true;
   resendConfirmationButton.hidden = true;
   passwordResetForm.hidden = false;
@@ -1436,6 +1441,17 @@ footerToggleButton.addEventListener('click', () => {
 
 signInModeButton.addEventListener('click', () => setAuthMode('sign-in'));
 createModeButton.addEventListener('click', () => setAuthMode('sign-up'));
+
+function startOAuthSignIn(provider) {
+  const authorizeUrl = new URL(`${SUPABASE_URL}/auth/v1/authorize`);
+  authorizeUrl.searchParams.set('provider', provider);
+  authorizeUrl.searchParams.set('redirect_to', AUTH_REDIRECT_URL);
+  if (provider === 'azure') authorizeUrl.searchParams.set('scopes', 'email');
+  window.location.assign(authorizeUrl);
+}
+
+githubSignInButton.addEventListener('click', () => startOAuthSignIn('github'));
+microsoftSignInButton.addEventListener('click', () => startOAuthSignIn('azure'));
 
 forgotPasswordButton.addEventListener('click', async () => {
   if (!emailInput.reportValidity()) return;
@@ -1741,10 +1757,61 @@ function handlePasswordRecoveryRedirect() {
   return true;
 }
 
+async function handleOAuthRedirect() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const accessToken = params.get('access_token');
+  const oauthError = params.get('error_description') || params.get('error');
+  if (!accessToken && !oauthError) return false;
+
+  history.replaceState(null, document.title, `${location.pathname}${location.search}`);
+  profileDialog.showModal();
+  if (oauthError || !accessToken) {
+    profileStatus.textContent = oauthError || 'Unable to complete sign in.';
+    return true;
+  }
+
+  const refreshToken = params.get('refresh_token');
+  if (!refreshToken) {
+    profileStatus.textContent = 'Sign in did not return a valid session. Please try again.';
+    return true;
+  }
+
+  profileStatus.textContent = 'Completing sign in…';
+  try {
+    const user = await authRequest('/user', {
+      method: 'GET',
+      accessToken
+    });
+    const expiresIn = Number(params.get('expires_in'));
+    const validExpiresIn = Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : null;
+    saveAuthSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      token_type: params.get('token_type') || 'bearer',
+      expires_in: validExpiresIn || undefined,
+      expires_at: validExpiresIn
+        ? Math.floor(Date.now() / 1000) + validExpiresIn
+        : getJwtExpiration(accessToken),
+      user
+    });
+    publishBestScore(game.best);
+    profileStatus.textContent = 'Signed in successfully.';
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to complete sign in.';
+  }
+  return true;
+}
+
 setAuthMode('sign-in');
 updateChatAccess();
 if (!handlePasswordRecoveryRedirect()) {
-  restoreAuthSession().catch((error) => {
-    profileStatus.textContent = `Unable to restore your profile: ${error.message}`;
+  handleOAuthRedirect().then((handled) => {
+    if (!handled) {
+      restoreAuthSession().catch((error) => {
+        profileStatus.textContent = `Unable to restore your profile: ${error.message}`;
+      });
+    }
+  }).catch((error) => {
+    profileStatus.textContent = `Unable to complete sign in: ${error.message}`;
   });
 }
