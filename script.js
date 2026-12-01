@@ -689,7 +689,7 @@ async function loadChatMessages() {
   try {
     const rows = await dataRequest(
       'chat_messages',
-      'select=id,display_name,message,created_at&order=created_at.desc&limit=50'
+      'select=id,user_id,display_name,message,created_at&order=created_at.desc&limit=50'
     );
     chatMessages.replaceChildren();
     if (!rows.length) {
@@ -714,7 +714,7 @@ async function loadChatMessages() {
       message.className = 'chat-message';
       message.textContent = row.message;
       item.append(author, timestamp, message);
-      if (authSession?.user) {
+      if (authSession?.user && row.user_id !== authSession.user.id) {
         const report = document.createElement('button');
         report.className = 'chat-report-button';
         report.type = 'button';

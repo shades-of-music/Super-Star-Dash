@@ -188,16 +188,17 @@
 	  font-size: 0.9rem;
 	}
 	 .button{
-			padding: 2vw;
-			border-radius: 14vw;
-			border-radius: min(14vw, 75px);
-			font-size: 30px;
-			margin: 15px;
-			height: 28vw;
-			max-height: 150px;
-			width: 28vw;
-			max-width: 150px;
+			padding: 0;
+			border-radius: 50%;
+			font-size: clamp(24px, 5vw, 32px);
+			margin: 8px;
+			height: clamp(80px, 18vw, 124px);
+			width: clamp(80px, 18vw, 124px);
 			font-family: Arial;
+			touch-action: none;
+			user-select: none;
+			-webkit-user-select: none;
+			-webkit-tap-highlight-color: transparent;
 	 }
 	button {
 	  font-family: Space Mono;
@@ -505,8 +506,8 @@ span{
 .change .bar1 { transform: translate(0, 11px) rotate(-45deg); }
 .change .bar2 { opacity: 0; }
 .change .bar3 { transform: translate(0, -11px) rotate(45deg); }
-/* Show buttons only when the screen is smaller than 768 pixels */
-@media (max-width: 2796px) {
+/* Show touch controls only on smaller screens */
+@media (max-width: 767px) {
   .mobile-btns {
 	display: flex;
 	gap: 10px;
@@ -518,7 +519,6 @@ span{
   body{
 	  overflow-x: hidden;
 	  overflow-y: visible;
-	  padding-right: 10px;
   }
   .game-shell{
 	  margin: 10px;
