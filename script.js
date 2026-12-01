@@ -542,8 +542,12 @@ const SUPABASE_URL = 'https://amfiriehsxnkchazvhmg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Bhb4irM18y36q4hF2CQsAg_HsaTwQXZ';
 const AUTH_REDIRECT_URL = 'https://superstardash.netlify.app/';
 const SESSION_STORAGE_KEY = 'starDashAuthSession';
-const COMMUNITY_SETUP_MESSAGE = 'Community features need setup: run supabase-community.sql in your Supabase SQL Editor.';
+const COMMUNITY_SETUP_MESSAGE = 'Community features need setup: run the latest supabase-community.sql in your Supabase SQL Editor.';
+const PROFILE_PHOTOS_BUCKET = 'profile-photos';
+const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
+const ACTIVE_PRESENCE_WINDOW_MS = 5 * 60 * 1000;
 const profileDialog = document.getElementById('profileDialog');
+const playerProfileDialog = document.getElementById('playerProfileDialog');
 const profileButton = document.getElementById('profileButton');
 const profilePasswordResetButton = document.getElementById('profilePasswordResetButton');
 const profileStatus = document.getElementById('profileStatus');
@@ -565,6 +569,17 @@ const profileEmail = document.getElementById('profileEmail');
 const profileNameForm = document.getElementById('profileNameForm');
 const profileNameInput = document.getElementById('profileNameInput');
 const profileNameSubmitButton = document.getElementById('profileNameSubmitButton');
+const profilePictureForm = document.getElementById('profilePictureForm');
+const profilePictureInput = document.getElementById('profilePictureInput');
+const profilePictureSubmitButton = document.getElementById('profilePictureSubmitButton');
+const profileCountryForm = document.getElementById('profileCountryForm');
+const profileCountryInput = document.getElementById('profileCountryInput');
+const profileCountrySubmitButton = document.getElementById('profileCountrySubmitButton');
+const profileAvatar = document.getElementById('profileAvatar');
+const profileAvatarFallback = document.getElementById('profileAvatarFallback');
+const profilePresence = document.getElementById('profilePresence');
+const profileCountryDisplay = document.getElementById('profileCountryDisplay');
+const profileTopScore = document.getElementById('profileTopScore');
 const authSubmitButton = document.getElementById('authSubmitButton');
 const resendConfirmationButton = document.getElementById('resendConfirmationButton');
 const signInModeButton = document.getElementById('signInModeButton');
@@ -584,9 +599,18 @@ const leaderboardPanel = document.getElementById('leaderboardPanel');
 const chatPanel = document.getElementById('chatPanel');
 const leaderboardTab = document.getElementById('leaderboardTab');
 const chatTab = document.getElementById('chatTab');
+const playerProfileName = document.getElementById('playerProfileName');
+const playerProfileAvatar = document.getElementById('playerProfileAvatar');
+const playerProfileAvatarFallback = document.getElementById('playerProfileAvatarFallback');
+const playerProfilePresence = document.getElementById('playerProfilePresence');
+const playerProfileCountry = document.getElementById('playerProfileCountry');
+const playerProfileTopScore = document.getElementById('playerProfileTopScore');
+const playerProfileStatus = document.getElementById('playerProfileStatus');
 let authMode = 'sign-in';
 let authSession = null;
 let chatRefreshTimer = null;
+let presenceRefreshTimer = null;
+let presenceUpdatePending = false;
 let passwordRecoverySession = null;
 
 class AuthRequestError extends Error {
@@ -653,15 +677,214 @@ async function dataRequest(table, query = '', { method = 'GET', body, prefer } =
   return responseBody;
 }
 
+async function storageRequest(path, { method = 'POST', body, contentType, upsert = false } = {}) {
+  const headers = {
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    Accept: 'application/json'
+  };
+  if (authSession?.access_token) headers.Authorization = `Bearer ${authSession.access_token}`;
+  if (contentType) headers['Content-Type'] = contentType;
+  if (upsert) headers['x-upsert'] = 'true';
+
+  const response = await fetch(`${SUPABASE_URL}/storage/v1/${path}`, { method, headers, body });
+  const text = await response.text();
+  let responseBody = null;
+  if (text) {
+    try {
+      responseBody = JSON.parse(text);
+    } catch {
+      responseBody = { message: text };
+    }
+  }
+  if (!response.ok) {
+    if (response.status === 401) clearAuthSession();
+    throw new Error(responseBody?.message || responseBody?.error || 'Profile picture request failed.');
+  }
+  return responseBody;
+}
+
 function communityErrorMessage(error) {
   const message = error.message || 'Community request failed.';
   const missingTable = /could not find the table|schema cache|relation .* does not exist/i.test(message);
-  return missingTable ? `${COMMUNITY_SETUP_MESSAGE} ${message}` : message;
+  const missingBucket = /bucket not found/i.test(message);
+  return missingTable || missingBucket ? `${COMMUNITY_SETUP_MESSAGE} ${message}` : message;
 }
 
 function getDisplayName(user = authSession?.user) {
   const displayName = user?.user_metadata?.display_name || user?.user_metadata?.name;
   return String(displayName || user?.email?.split('@')[0] || 'Player').trim().slice(0, 40) || 'Player';
+}
+
+function getPlayerInitials(name) {
+  return String(name || 'Player')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || '?';
+}
+
+function playerPresenceText(lastSeenAt) {
+  const timestamp = Date.parse(lastSeenAt);
+  if (!Number.isFinite(timestamp)) return 'Activity unknown';
+  const elapsed = Date.now() - timestamp;
+  if (elapsed >= 0 && elapsed < ACTIVE_PRESENCE_WINDOW_MS) return 'Active';
+  return `Last present at ${new Date(timestamp).toLocaleString()}`;
+}
+
+function encodeStoragePath(path) {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
+function clearProfileAvatar(image, fallback) {
+  if (image.dataset.objectUrl) {
+    URL.revokeObjectURL(image.dataset.objectUrl);
+    delete image.dataset.objectUrl;
+  }
+  image.dataset.requestId = String(Number(image.dataset.requestId || 0) + 1);
+  image.removeAttribute('src');
+  image.hidden = true;
+  fallback.hidden = false;
+  fallback.textContent = '';
+}
+
+async function loadProfileAvatar(image, fallback, path, displayName) {
+  clearProfileAvatar(image, fallback);
+  const requestId = image.dataset.requestId;
+  fallback.textContent = getPlayerInitials(displayName);
+  if (!path) return;
+
+  const response = await fetch(
+    `${SUPABASE_URL}/storage/v1/object/${PROFILE_PHOTOS_BUCKET}/${encodeStoragePath(path)}`,
+    {
+      headers: {
+        apikey: SUPABASE_PUBLISHABLE_KEY,
+        Authorization: `Bearer ${authSession.access_token}`
+      }
+    }
+  );
+  if (!response.ok) {
+    if (response.status === 401) clearAuthSession();
+    const text = await response.text();
+    let responseBody = null;
+    try {
+      responseBody = JSON.parse(text);
+    } catch {
+      responseBody = { message: text };
+    }
+    throw new Error(responseBody?.message || 'Unable to load profile picture.');
+  }
+
+  const objectUrl = URL.createObjectURL(await response.blob());
+  if (image.dataset.requestId !== requestId) {
+    URL.revokeObjectURL(objectUrl);
+    return;
+  }
+  image.src = objectUrl;
+  image.dataset.objectUrl = objectUrl;
+  image.hidden = false;
+  fallback.hidden = true;
+}
+
+function reportProfileRequestError(context, error) {
+  const message = `${context}: ${communityErrorMessage(error)}`;
+  if (profileDialog.open) profileStatus.textContent = message;
+  else console.error(message);
+}
+
+async function syncPlayerPresence() {
+  if (!authSession?.user || presenceUpdatePending) return;
+  presenceUpdatePending = true;
+  try {
+    const userId = authSession.user.id;
+    const now = new Date().toISOString();
+    await dataRequest('player_profiles', 'on_conflict=user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: { user_id: userId, display_name: getDisplayName(), last_seen_at: now }
+    });
+    if (profileDialog.open) profilePresence.textContent = 'Active';
+  } catch (error) {
+    reportProfileRequestError('Unable to update profile activity', error);
+  } finally {
+    presenceUpdatePending = false;
+  }
+}
+
+function startPresenceTracking() {
+  if (presenceRefreshTimer) clearInterval(presenceRefreshTimer);
+  presenceRefreshTimer = null;
+  if (!authSession?.user) return;
+  syncPlayerPresence();
+  presenceRefreshTimer = setInterval(() => {
+    if (document.visibilityState === 'visible') syncPlayerPresence();
+  }, 60 * 1000);
+}
+
+async function loadOwnPlayerProfile() {
+  if (!authSession?.user) return;
+  profileStatus.textContent = 'Loading your profile…';
+  try {
+    const userId = encodeURIComponent(authSession.user.id);
+    const [profiles, scores] = await Promise.all([
+      dataRequest('player_profiles', `user_id=eq.${userId}&select=country,avatar_path,last_seen_at`),
+      dataRequest('player_scores', `user_id=eq.${userId}&select=best_score`)
+    ]);
+    const profile = profiles[0] || {};
+    const score = scores[0];
+    const displayName = getDisplayName();
+    profileCountryInput.value = profile.country || '';
+    profileCountryDisplay.textContent = profile.country || 'Not set';
+    profileTopScore.textContent = String(score?.best_score || 0);
+    profilePresence.textContent = playerPresenceText(profile.last_seen_at);
+    await loadProfileAvatar(profileAvatar, profileAvatarFallback, profile.avatar_path, displayName);
+    profileStatus.textContent = 'Your profile is up to date.';
+  } catch (error) {
+    profileStatus.textContent = communityErrorMessage(error);
+  }
+}
+
+async function openPlayerProfile(userId) {
+  if (!authSession?.user) {
+    showSignInForm('Sign in to view player profiles.');
+    profileDialog.showModal();
+    return;
+  }
+
+  playerProfileDialog.showModal();
+  playerProfileStatus.textContent = 'Loading player profile…';
+  playerProfileName.textContent = '';
+  playerProfilePresence.textContent = '';
+  playerProfileCountry.textContent = 'Not set';
+  playerProfileTopScore.textContent = '0';
+  try {
+    const encodedUserId = encodeURIComponent(userId);
+    const [profiles, scores] = await Promise.all([
+      dataRequest('player_profiles', `user_id=eq.${encodedUserId}&select=display_name,country,avatar_path,last_seen_at`),
+      dataRequest('player_scores', `user_id=eq.${encodedUserId}&select=display_name,best_score`)
+    ]);
+    const profile = profiles[0];
+    const score = scores[0];
+    if (!profile && !score) {
+      playerProfileStatus.textContent = 'This player profile is unavailable.';
+      return;
+    }
+
+    const displayName = profile?.display_name || score?.display_name || 'Player';
+    playerProfileName.textContent = displayName;
+    playerProfilePresence.textContent = playerPresenceText(profile?.last_seen_at);
+    playerProfileCountry.textContent = profile?.country || 'Not set';
+    playerProfileTopScore.textContent = String(score?.best_score || 0);
+    await loadProfileAvatar(
+      playerProfileAvatar,
+      playerProfileAvatarFallback,
+      profile?.avatar_path,
+      displayName
+    );
+    playerProfileStatus.textContent = '';
+  } catch (error) {
+    playerProfileStatus.textContent = communityErrorMessage(error);
+  }
 }
 
 async function publishBestScore(score) {
@@ -691,7 +914,7 @@ async function loadLeaderboard() {
   try {
     const rows = await dataRequest(
       'player_scores',
-      'select=display_name,best_score&order=best_score.desc,updated_at.asc&limit=20'
+      'select=user_id,display_name,best_score&order=best_score.desc,updated_at.asc&limit=20'
     );
     if (!rows.length) {
       communityStatus.textContent = 'No scores yet. Sign in and set a high score to be the first!';
@@ -703,8 +926,10 @@ async function loadLeaderboard() {
       const rank = document.createElement('span');
       rank.className = 'leaderboard-rank';
       rank.textContent = `#${index + 1}`;
-      const name = document.createElement('span');
-      name.className = 'leaderboard-name';
+      const name = document.createElement('button');
+      name.type = 'button';
+      name.className = 'leaderboard-name player-profile-link';
+      name.dataset.playerId = row.user_id;
       name.textContent = row.display_name;
       const score = document.createElement('strong');
       score.className = 'leaderboard-score';
@@ -742,8 +967,10 @@ async function loadChatMessages() {
     rows.reverse().forEach((row) => {
       const item = document.createElement('li');
       item.className = 'chat-entry';
-      const author = document.createElement('span');
-      author.className = 'chat-author';
+      const author = document.createElement('button');
+      author.type = 'button';
+      author.className = 'chat-author player-profile-link';
+      author.dataset.playerId = row.user_id;
       author.textContent = row.display_name;
       const timestamp = document.createElement('time');
       timestamp.className = 'chat-time';
@@ -792,12 +1019,17 @@ function saveAuthSession(session) {
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   renderProfile();
   updateChatAccess();
+  startPresenceTracking();
 }
 
 function clearAuthSession(statusMessage) {
   localStorage.removeItem(SESSION_STORAGE_KEY);
   authSession = null;
   passwordRecoverySession = null;
+  if (presenceRefreshTimer) clearInterval(presenceRefreshTimer);
+  presenceRefreshTimer = null;
+  clearProfileAvatar(profileAvatar, profileAvatarFallback);
+  clearProfileAvatar(playerProfileAvatar, playerProfileAvatarFallback);
   renderProfile();
   updateChatAccess();
   if (statusMessage) profileStatus.textContent = statusMessage;
@@ -827,6 +1059,7 @@ function renderProfile() {
     profileDisplayName.textContent = displayName;
     profileEmail.textContent = user.email || '';
     profileNameInput.value = displayName;
+    profileAvatarFallback.textContent = getPlayerInitials(displayName);
   }
 }
 
@@ -902,6 +1135,7 @@ profileButton.addEventListener('click', () => {
   setMenuOpen(false);
   renderProfile();
   profileDialog.showModal();
+  if (authSession?.user) loadOwnPlayerProfile();
 });
 
 profilePasswordResetButton.addEventListener('click', () => {
@@ -916,6 +1150,20 @@ profilePasswordResetButton.addEventListener('click', () => {
 document.getElementById('closeProfileButton').addEventListener('click', () => {
   profileDialog.close();
 });
+
+async function saveOwnPlayerProfile(fields) {
+  if (!authSession?.user) throw new Error('Sign in to update your player profile.');
+  return dataRequest('player_profiles', 'on_conflict=user_id', {
+    method: 'POST',
+    prefer: 'resolution=merge-duplicates,return=minimal',
+    body: {
+      user_id: authSession.user.id,
+      display_name: getDisplayName(),
+      last_seen_at: new Date().toISOString(),
+      ...fields
+    }
+  });
+}
 
 profileNameForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -947,19 +1195,92 @@ profileNameForm.addEventListener('submit', async (event) => {
 
     saveAuthSession({ ...authSession, user });
     try {
-      await dataRequest('player_scores', `user_id=eq.${encodeURIComponent(user.id)}`, {
-        method: 'PATCH',
-        prefer: 'return=minimal',
-        body: { display_name: username }
-      });
+      await Promise.all([
+        saveOwnPlayerProfile({ display_name: username }),
+        dataRequest('player_scores', `user_id=eq.${encodeURIComponent(user.id)}`, {
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { display_name: username }
+        })
+      ]);
       profileStatus.textContent = 'Username updated.';
     } catch (error) {
-      profileStatus.textContent = `Username updated, but the leaderboard name could not be updated: ${communityErrorMessage(error)}`;
+      profileStatus.textContent = `Username updated, but the community profile could not be updated: ${communityErrorMessage(error)}`;
     }
   } catch (error) {
     profileStatus.textContent = error.message || 'Unable to update your username.';
   } finally {
     profileNameSubmitButton.disabled = false;
+  }
+});
+
+profilePictureForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const file = profilePictureInput.files?.[0];
+  if (!file) {
+    profileStatus.textContent = 'Choose a profile picture to upload.';
+    profilePictureInput.focus();
+    return;
+  }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+    profileStatus.textContent = 'Choose a PNG, JPEG, or WebP image.';
+    profilePictureInput.focus();
+    return;
+  }
+  if (file.size > MAX_PROFILE_PHOTO_SIZE) {
+    profileStatus.textContent = 'Profile pictures must be 2 MB or smaller.';
+    profilePictureInput.focus();
+    return;
+  }
+  if (!authSession?.user) {
+    clearAuthSession('Your session has expired. Please sign in again.');
+    return;
+  }
+
+  profilePictureSubmitButton.disabled = true;
+  profileStatus.textContent = 'Uploading profile picture…';
+  try {
+    const path = `${authSession.user.id}/avatar`;
+    await storageRequest(`object/${PROFILE_PHOTOS_BUCKET}/${encodeStoragePath(path)}`, {
+      method: 'POST',
+      body: file,
+      contentType: file.type,
+      upsert: true
+    });
+    await saveOwnPlayerProfile({ avatar_path: path });
+    await loadOwnPlayerProfile();
+    profileStatus.textContent = 'Profile picture updated.';
+    profilePictureForm.reset();
+  } catch (error) {
+    profileStatus.textContent = `Unable to update profile picture: ${communityErrorMessage(error)}`;
+  } finally {
+    profilePictureSubmitButton.disabled = false;
+  }
+});
+
+profileCountryForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const country = profileCountryInput.value.trim();
+  if (country.length === 1) {
+    profileStatus.textContent = 'Enter a country name or leave the field blank.';
+    profileCountryInput.focus();
+    return;
+  }
+  if (!authSession?.user) {
+    clearAuthSession('Your session has expired. Please sign in again.');
+    return;
+  }
+
+  profileCountrySubmitButton.disabled = true;
+  profileStatus.textContent = 'Saving country…';
+  try {
+    await saveOwnPlayerProfile({ country: country || null });
+    profileCountryDisplay.textContent = country || 'Not set';
+    profileStatus.textContent = 'Country updated.';
+  } catch (error) {
+    profileStatus.textContent = `Unable to update country: ${communityErrorMessage(error)}`;
+  } finally {
+    profileCountrySubmitButton.disabled = false;
   }
 });
 
@@ -1099,9 +1420,22 @@ communityDialog.addEventListener('close', () => {
 leaderboardTab.addEventListener('click', () => selectCommunityTab('leaderboard'));
 chatTab.addEventListener('click', () => selectCommunityTab('chat'));
 
+leaderboardList.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-player-id]');
+  if (button) openPlayerProfile(button.dataset.playerId);
+});
+
 communityLoginButton.addEventListener('click', () => {
   communityDialog.close();
   profileDialog.showModal();
+});
+
+document.getElementById('closePlayerProfileButton').addEventListener('click', () => {
+  playerProfileDialog.close();
+});
+
+playerProfileDialog.addEventListener('close', () => {
+  clearProfileAvatar(playerProfileAvatar, playerProfileAvatarFallback);
 });
 
 chatForm.addEventListener('submit', async (event) => {
@@ -1136,6 +1470,12 @@ chatForm.addEventListener('submit', async (event) => {
 });
 
 chatMessages.addEventListener('click', async (event) => {
+  const profileLink = event.target.closest('button[data-player-id]');
+  if (profileLink) {
+    openPlayerProfile(profileLink.dataset.playerId);
+    return;
+  }
+
   const button = event.target.closest('button[data-report-id]');
   if (!button || !authSession?.user) return;
   button.disabled = true;
@@ -1225,6 +1565,10 @@ async function restoreAuthSession() {
     }
   }
 }
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncPlayerPresence();
+});
 
 function handlePasswordRecoveryRedirect() {
   const params = new URLSearchParams(window.location.hash.slice(1));

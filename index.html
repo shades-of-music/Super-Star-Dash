@@ -118,6 +118,32 @@
       <p class="profile-label">Signed in as</p>
       <p id="profileDisplayName" class="profile-display-name"></p>
       <p id="profileEmail" class="profile-email"></p>
+      <div class="player-profile-summary">
+        <div class="player-avatar-frame">
+          <img id="profileAvatar" class="player-avatar" alt="Your profile picture" hidden>
+          <span id="profileAvatarFallback" class="player-avatar-fallback" aria-hidden="true"></span>
+        </div>
+        <div class="player-profile-facts">
+          <p id="profilePresence" class="player-presence"></p>
+          <p>Country: <span id="profileCountryDisplay">Not set</span></p>
+          <p>Top score: <strong id="profileTopScore">0</strong></p>
+        </div>
+      </div>
+      <p class="profile-note">Your picture, country, and activity are visible to signed-in players.</p>
+      <form id="profilePictureForm">
+        <label class="profile-field" for="profilePictureInput">
+          Profile picture (PNG, JPEG, or WebP; up to 2 MB)
+          <input id="profilePictureInput" name="picture" type="file" accept="image/png,image/jpeg,image/webp" required>
+        </label>
+        <button id="profilePictureSubmitButton" class="auth-submit-button" type="submit">Upload picture</button>
+      </form>
+      <form id="profileCountryForm">
+        <label class="profile-field" for="profileCountryInput">
+          Country (optional)
+          <input id="profileCountryInput" name="country" type="text" autocomplete="country-name" maxlength="60">
+        </label>
+        <button id="profileCountrySubmitButton" class="auth-submit-button" type="submit">Save country</button>
+      </form>
       <form id="profileNameForm">
         <label class="profile-field" for="profileNameInput">
           Username
@@ -128,6 +154,25 @@
       <button id="profilePasswordResetButton" class="forgot-password-button" type="button">Email me a password reset link</button>
       <button id="signOutButton" class="auth-submit-button" type="button">Sign out</button>
     </section>
+  </dialog>
+  <dialog id="playerProfileDialog" class="profile-dialog player-profile-dialog" aria-labelledby="playerProfileTitle">
+    <div class="profile-dialog-header">
+      <h2 id="playerProfileTitle">Player profile</h2>
+      <button id="closePlayerProfileButton" class="dialog-close" type="button" aria-label="Close player profile">×</button>
+    </div>
+    <p id="playerProfileStatus" class="profile-status" role="status" aria-live="polite"></p>
+    <div class="player-profile-card">
+      <div class="player-avatar-frame">
+        <img id="playerProfileAvatar" class="player-avatar" alt="" hidden>
+        <span id="playerProfileAvatarFallback" class="player-avatar-fallback" aria-hidden="true"></span>
+      </div>
+      <div class="player-profile-facts">
+        <h3 id="playerProfileName" class="profile-display-name"></h3>
+        <p id="playerProfilePresence" class="player-presence"></p>
+        <p>Country: <span id="playerProfileCountry">Not set</span></p>
+        <p>Top score: <strong id="playerProfileTopScore">0</strong></p>
+      </div>
+    </div>
   </dialog>
   <dialog id="communityDialog" class="profile-dialog community-dialog" aria-labelledby="communityTitle">
     <div class="profile-dialog-header">

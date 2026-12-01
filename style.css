@@ -420,7 +420,7 @@ span{
   border: 1px solid var(--panel-border);
   border-radius: 8px;
   background: #0b1020;
-  color: var(--text);
+  color: #FFFFFF;
   font: inherit;
 }
 
@@ -466,6 +466,96 @@ span{
 .profile-note {
   margin: 22px 0 0;
   font-size: 0.75rem;
+}
+
+.player-profile-summary,
+.player-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid rgba(137, 167, 255, 0.25);
+  border-radius: 12px;
+  background: rgba(11, 16, 32, 0.72);
+}
+
+.player-avatar-frame {
+  flex: 0 0 88px;
+  width: 88px;
+  height: 88px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.player-avatar,
+.player-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.player-avatar {
+  display: block;
+  object-fit: cover;
+}
+
+.player-avatar[hidden],
+.player-avatar-fallback[hidden] {
+  display: none;
+}
+
+.player-avatar-fallback {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, var(--accent), #58a6ff);
+  color: #06121f;
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+.player-profile-facts {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #FFFFFF;
+}
+
+.player-profile-facts span {
+  color: #FFFFFF;
+}
+
+.player-profile-facts p {
+  margin: 5px 0;
+}
+
+.player-profile-facts h3 {
+  margin: 0 0 8px;
+}
+
+.player-presence {
+  color: var(--good);
+  font-size: 0.85rem;
+}
+
+.player-profile-link {
+  padding: 2px 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.player-profile-link:hover {
+  transform: none;
+  box-shadow: none;
+  text-decoration: underline;
+}
+
+.player-profile-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .community-dialog {
@@ -544,6 +634,10 @@ span{
 }
 
 .chat-author {
+  color: var(--accent);
+}
+
+.chat-author.player-profile-link {
   color: var(--accent);
 }
 

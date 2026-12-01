@@ -1,4 +1,34 @@
--- Run once in the Supabase SQL Editor to enable the leaderboard and public chat.
+-- Run in the Supabase SQL Editor to enable or update the community features.
+
+create table if not exists public.player_profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  display_name text not null check (char_length(display_name) between 1 and 40),
+  country text check (country is null or char_length(country) between 2 and 60),
+  avatar_path text,
+  last_seen_at timestamptz not null default now(),
+  check (avatar_path is null or avatar_path = user_id::text || '/avatar')
+);
+
+alter table public.player_profiles enable row level security;
+
+drop policy if exists "Signed-in players can view profiles" on public.player_profiles;
+create policy "Signed-in players can view profiles"
+  on public.player_profiles for select to authenticated
+  using (true);
+
+drop policy if exists "Players can create their own profile" on public.player_profiles;
+create policy "Players can create their own profile"
+  on public.player_profiles for insert to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Players can update their own profile" on public.player_profiles;
+create policy "Players can update their own profile"
+  on public.player_profiles for update to authenticated
+  using (auth.uid() = user_id)
+  with check (
+    auth.uid() = user_id
+    and (avatar_path is null or avatar_path = auth.uid()::text || '/avatar')
+  );
 
 create table if not exists public.player_scores (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -41,6 +71,56 @@ create trigger keep_highest_player_score
   before update on public.player_scores
   for each row execute function public.keep_highest_player_score();
 revoke all on function public.keep_highest_player_score() from public, anon, authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'profile-photos',
+  'profile-photos',
+  false,
+  2097152,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Signed-in players can view profile photos" on storage.objects;
+create policy "Signed-in players can view profile photos"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'profile-photos');
+
+drop policy if exists "Players can upload their own profile photo" on storage.objects;
+create policy "Players can upload their own profile photo"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and storage.filename(name) = 'avatar'
+  );
+
+drop policy if exists "Players can update their own profile photo" on storage.objects;
+create policy "Players can update their own profile photo"
+  on storage.objects for update to authenticated
+  using (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and storage.filename(name) = 'avatar'
+  )
+  with check (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and storage.filename(name) = 'avatar'
+  );
+
+drop policy if exists "Players can delete their own profile photo" on storage.objects;
+create policy "Players can delete their own profile photo"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'profile-photos'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and storage.filename(name) = 'avatar'
+  );
 
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
@@ -117,6 +197,7 @@ create policy "Players can report other players' messages"
 grant usage on schema public to anon, authenticated;
 grant select on public.player_scores to anon, authenticated;
 grant insert, update on public.player_scores to authenticated;
+grant select, insert, update on public.player_profiles to authenticated;
 grant select on public.chat_messages to anon, authenticated;
 grant insert on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;
