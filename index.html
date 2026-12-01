@@ -45,6 +45,7 @@
 	  <div class="help" id="help"><span style="color: #9236BF;">To move on computer: A/D or ←/→; <br> To move on phone/tablet: ◀ / ▶ </span><br> <span style="color: #F7A848;">Objective: Collect stars and super stars (super stars last 10 seconds) </span><br><span style="color:#6D89C7;"> Avoid meteors</span></div>
 	  <button class="help-icon" type="button" onclick="showAlertList()">?</button>
 	  <button id="fullscreenBtn" class="fullscreen-button" type="button">Fullscreen</button>
+	  <button id="communityButton" class="fullscreen-button" type="button">Players</button>
 	  <button id="restartBtn" class="thebutton"type="button">Start</button>
 
 	</div>
@@ -87,6 +88,30 @@
       <p id="profileDisplayName" class="profile-display-name"></p>
       <p id="profileEmail" class="profile-email"></p>
       <button id="signOutButton" class="auth-submit-button" type="button">Sign out</button>
+    </section>
+  </dialog>
+  <dialog id="communityDialog" class="profile-dialog community-dialog" aria-labelledby="communityTitle">
+    <div class="profile-dialog-header">
+      <h2 id="communityTitle">Players</h2>
+      <button id="closeCommunityButton" class="dialog-close" type="button" aria-label="Close players">×</button>
+    </div>
+    <div class="community-tabs" aria-label="Player features">
+      <button id="leaderboardTab" class="auth-mode-button active" type="button" aria-pressed="true">Leaderboard</button>
+      <button id="chatTab" class="auth-mode-button" type="button" aria-pressed="false">Public chat</button>
+    </div>
+    <p id="communityStatus" class="profile-status" role="status" aria-live="polite"></p>
+    <section id="leaderboardPanel" class="community-panel">
+      <ol id="leaderboardList" class="leaderboard-list"></ol>
+    </section>
+    <section id="chatPanel" class="community-panel" hidden>
+      <ol id="chatMessages" class="chat-messages" aria-label="Public chat messages" aria-live="polite"></ol>
+      <button id="communityLoginButton" class="auth-submit-button" type="button">Log in to chat</button>
+      <form id="chatForm" class="chat-form">
+        <label class="profile-field" for="chatMessageInput">Message (up to 300 characters)</label>
+        <textarea id="chatMessageInput" name="message" maxlength="300" rows="2" required></textarea>
+        <button id="chatSendButton" class="auth-submit-button" type="submit">Send message</button>
+      </form>
+      <p class="profile-note">Chat is public. Be kind; messages can be reported.</p>
     </section>
   </dialog>
 	<script src="script.js"></script>

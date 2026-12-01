@@ -175,6 +175,7 @@
 
 	.footer {
 	  display: flex;
+	  flex-wrap: wrap;
 	  justify-content: space-between;
 	  align-items: center;
 	  gap: 12px;
@@ -384,6 +385,121 @@ span{
 .profile-note {
   margin: 22px 0 0;
   font-size: 0.75rem;
+}
+
+.community-dialog {
+  max-height: min(85vh, 760px);
+  overflow-y: auto;
+}
+
+.community-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+
+.community-tabs button {
+  flex: 1;
+}
+
+.community-panel[hidden] {
+  display: none;
+}
+
+.leaderboard-list,
+.chat-messages {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.leaderboard-entry,
+.chat-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(137, 167, 255, 0.25);
+  border-radius: 10px;
+  background: rgba(11, 16, 32, 0.72);
+  overflow-wrap: anywhere;
+}
+
+.leaderboard-rank {
+  min-width: 2rem;
+  color: var(--accent2);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.leaderboard-name,
+.chat-author {
+  flex: 1;
+  font-weight: 700;
+}
+
+.leaderboard-name {
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.leaderboard-score {
+  color: var(--good);
+  white-space: nowrap;
+}
+
+.chat-messages {
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+.chat-entry {
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+
+.chat-author {
+  color: var(--accent);
+}
+
+.chat-message {
+  grid-column: 1 / -1;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.chat-time {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.chat-report-button {
+  grid-column: 2;
+  padding: 4px 8px;
+  background: #392535;
+  color: var(--text);
+  font-size: 0.7rem;
+}
+
+.chat-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: #0b1020;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.chat-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .change .bar1 { transform: translate(0, 11px) rotate(-45deg); }

@@ -90,6 +90,9 @@ alert("as with all of my projects, i would like to remind you that God loves you
 		localStorage.setItem('starDodgeBest', String(game.best));
 	  }
 	  updateHUD();
+	  if (authSession && game.best > 0) {
+		publishBestScore(game.best);
+	  }
 	  restartBtn.textContent = 'Play Again';
 	}
 
@@ -519,6 +522,7 @@ const SUPABASE_URL = 'https://amfiriehsxnkchazvhmg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Bhb4irM18y36q4hF2CQsAg_HsaTwQXZ';
 const AUTH_REDIRECT_URL = 'https://superstardash.netlify.app/';
 const SESSION_STORAGE_KEY = 'starDashAuthSession';
+const COMMUNITY_SETUP_MESSAGE = 'Community features need setup: run supabase-community.sql in your Supabase SQL Editor.';
 const profileDialog = document.getElementById('profileDialog');
 const profileButton = document.getElementById('profileButton');
 const profileStatus = document.getElementById('profileStatus');
@@ -536,8 +540,22 @@ const resendConfirmationButton = document.getElementById('resendConfirmationButt
 const signInModeButton = document.getElementById('signInModeButton');
 const createModeButton = document.getElementById('createModeButton');
 const signOutButton = document.getElementById('signOutButton');
+const communityDialog = document.getElementById('communityDialog');
+const communityButton = document.getElementById('communityButton');
+const communityStatus = document.getElementById('communityStatus');
+const leaderboardList = document.getElementById('leaderboardList');
+const chatMessages = document.getElementById('chatMessages');
+const chatForm = document.getElementById('chatForm');
+const chatMessageInput = document.getElementById('chatMessageInput');
+const chatSendButton = document.getElementById('chatSendButton');
+const communityLoginButton = document.getElementById('communityLoginButton');
+const leaderboardPanel = document.getElementById('leaderboardPanel');
+const chatPanel = document.getElementById('chatPanel');
+const leaderboardTab = document.getElementById('leaderboardTab');
+const chatTab = document.getElementById('chatTab');
 let authMode = 'sign-in';
 let authSession = null;
+let chatRefreshTimer = null;
 
 class AuthRequestError extends Error {
   constructor(message, status) {
@@ -569,10 +587,176 @@ async function authRequest(path, { method = 'POST', body, accessToken } = {}) {
   return responseBody;
 }
 
+async function dataRequest(table, query = '', { method = 'GET', body, prefer } = {}) {
+  const headers = {
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    Accept: 'application/json'
+  };
+  if (authSession?.access_token) headers.Authorization = `Bearer ${authSession.access_token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (prefer) headers.Prefer = prefer;
+
+  const suffix = query ? `?${query}` : '';
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${table}${suffix}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const text = await response.text();
+  let responseBody = null;
+  if (text) {
+    try {
+      responseBody = JSON.parse(text);
+    } catch {
+      responseBody = { message: text };
+    }
+  }
+  if (!response.ok) {
+    const message = responseBody?.message || responseBody?.details || responseBody?.hint || 'Community request failed.';
+    throw new Error(message);
+  }
+  return responseBody;
+}
+
+function communityErrorMessage(error) {
+  const message = error.message || 'Community request failed.';
+  const missingTable = /could not find the table|schema cache|relation .* does not exist/i.test(message);
+  return missingTable ? `${COMMUNITY_SETUP_MESSAGE} ${message}` : message;
+}
+
+function getDisplayName(user = authSession?.user) {
+  const displayName = user?.user_metadata?.display_name || user?.user_metadata?.name;
+  return String(displayName || user?.email?.split('@')[0] || 'Player').trim().slice(0, 40) || 'Player';
+}
+
+async function publishBestScore(score) {
+  if (!authSession?.user || !Number.isInteger(score) || score <= 0) return;
+  const bestScore = Math.min(score, 2147483647);
+  try {
+    await dataRequest('player_scores', 'on_conflict=user_id', {
+      method: 'POST',
+      prefer: 'resolution=merge-duplicates,return=minimal',
+      body: {
+        user_id: authSession.user.id,
+        display_name: getDisplayName(),
+        best_score: bestScore,
+        updated_at: new Date().toISOString()
+      }
+    });
+  } catch (error) {
+    const message = communityErrorMessage(error);
+    if (communityDialog.open) communityStatus.textContent = message;
+    else console.error(message);
+  }
+}
+
+async function loadLeaderboard() {
+  leaderboardList.replaceChildren();
+  communityStatus.textContent = 'Loading leaderboard…';
+  try {
+    const rows = await dataRequest(
+      'player_scores',
+      'select=display_name,best_score&order=best_score.desc,updated_at.asc&limit=20'
+    );
+    if (!rows.length) {
+      communityStatus.textContent = 'No scores yet. Sign in and set a high score to be the first!';
+      return;
+    }
+    rows.forEach((row, index) => {
+      const item = document.createElement('li');
+      item.className = 'leaderboard-entry';
+      const rank = document.createElement('span');
+      rank.className = 'leaderboard-rank';
+      rank.textContent = `#${index + 1}`;
+      const name = document.createElement('span');
+      name.className = 'leaderboard-name';
+      name.textContent = row.display_name;
+      const score = document.createElement('strong');
+      score.className = 'leaderboard-score';
+      score.textContent = `${row.best_score} ⭐`;
+      item.append(rank, name, score);
+      leaderboardList.append(item);
+    });
+    communityStatus.textContent = 'Top 20 player scores';
+  } catch (error) {
+    communityStatus.textContent = communityErrorMessage(error);
+  }
+}
+
+function updateChatAccess() {
+  const signedIn = Boolean(authSession?.user);
+  communityLoginButton.hidden = signedIn;
+  chatForm.hidden = !signedIn;
+}
+
+async function loadChatMessages() {
+  try {
+    const rows = await dataRequest(
+      'chat_messages',
+      'select=id,display_name,message,created_at&order=created_at.desc&limit=50'
+    );
+    chatMessages.replaceChildren();
+    if (!rows.length) {
+      const empty = document.createElement('li');
+      empty.className = 'profile-note';
+      empty.textContent = 'No messages yet. Start the conversation!';
+      chatMessages.append(empty);
+      communityStatus.textContent = 'Public chat updates every 5 seconds.';
+      return;
+    }
+    rows.reverse().forEach((row) => {
+      const item = document.createElement('li');
+      item.className = 'chat-entry';
+      const author = document.createElement('span');
+      author.className = 'chat-author';
+      author.textContent = row.display_name;
+      const timestamp = document.createElement('time');
+      timestamp.className = 'chat-time';
+      timestamp.dateTime = row.created_at;
+      timestamp.textContent = new Date(row.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const message = document.createElement('p');
+      message.className = 'chat-message';
+      message.textContent = row.message;
+      item.append(author, timestamp, message);
+      if (authSession?.user) {
+        const report = document.createElement('button');
+        report.className = 'chat-report-button';
+        report.type = 'button';
+        report.dataset.reportId = row.id;
+        report.textContent = 'Report';
+        report.setAttribute('aria-label', `Report message from ${row.display_name}`);
+        item.append(report);
+      }
+      chatMessages.append(item);
+    });
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    communityStatus.textContent = 'Public chat updates every 5 seconds.';
+  } catch (error) {
+    communityStatus.textContent = communityErrorMessage(error);
+  }
+}
+
+function selectCommunityTab(tab) {
+  const showingChat = tab === 'chat';
+  leaderboardPanel.hidden = showingChat;
+  chatPanel.hidden = !showingChat;
+  leaderboardTab.classList.toggle('active', !showingChat);
+  chatTab.classList.toggle('active', showingChat);
+  leaderboardTab.setAttribute('aria-pressed', String(!showingChat));
+  chatTab.setAttribute('aria-pressed', String(showingChat));
+  if (showingChat) {
+    updateChatAccess();
+    loadChatMessages();
+  } else {
+    loadLeaderboard();
+  }
+}
+
 function saveAuthSession(session) {
   authSession = session;
   localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   renderProfile();
+  updateChatAccess();
 }
 
 function renderProfile() {
@@ -580,6 +764,7 @@ function renderProfile() {
   signedOutProfile.hidden = isSignedIn;
   signedInProfile.hidden = !isSignedIn;
   profileButton.textContent = isSignedIn ? 'Profile' : 'Log in';
+  updateChatAccess();
 
   if (isSignedIn) {
     const user = authSession.user;
@@ -649,6 +834,7 @@ authForm.addEventListener('submit', async (event) => {
           ...signup,
           expires_at: Math.floor(Date.now() / 1000) + signup.expires_in
         });
+        publishBestScore(game.best);
         profileStatus.textContent = 'Your account is ready.';
       } else {
         setAuthMode('sign-in');
@@ -666,6 +852,7 @@ authForm.addEventListener('submit', async (event) => {
         ...session,
         expires_at: Math.floor(Date.now() / 1000) + session.expires_in
       });
+      publishBestScore(game.best);
       profileStatus.textContent = 'Signed in successfully.';
     }
     passwordInput.value = '';
@@ -695,6 +882,84 @@ resendConfirmationButton.addEventListener('click', async () => {
   }
 });
 
+communityButton.addEventListener('click', () => {
+  communityDialog.showModal();
+  selectCommunityTab('leaderboard');
+  if (chatRefreshTimer) clearInterval(chatRefreshTimer);
+  chatRefreshTimer = setInterval(() => {
+    if (communityDialog.open && !chatPanel.hidden) loadChatMessages();
+  }, 5000);
+});
+
+document.getElementById('closeCommunityButton').addEventListener('click', () => {
+  communityDialog.close();
+});
+
+communityDialog.addEventListener('close', () => {
+  if (chatRefreshTimer) clearInterval(chatRefreshTimer);
+  chatRefreshTimer = null;
+});
+
+leaderboardTab.addEventListener('click', () => selectCommunityTab('leaderboard'));
+chatTab.addEventListener('click', () => selectCommunityTab('chat'));
+
+communityLoginButton.addEventListener('click', () => {
+  communityDialog.close();
+  profileDialog.showModal();
+});
+
+chatForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!authSession?.user) {
+    communityStatus.textContent = 'Sign in to send a message.';
+    return;
+  }
+  const message = chatMessageInput.value.trim();
+  if (!message) return;
+
+  chatSendButton.disabled = true;
+  communityStatus.textContent = 'Sending message…';
+  try {
+    await dataRequest('chat_messages', '', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: {
+        user_id: authSession.user.id,
+        display_name: getDisplayName(),
+        message
+      }
+    });
+    chatMessageInput.value = '';
+    communityStatus.textContent = 'Message sent.';
+    await loadChatMessages();
+  } catch (error) {
+    communityStatus.textContent = communityErrorMessage(error);
+  } finally {
+    chatSendButton.disabled = false;
+  }
+});
+
+chatMessages.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-report-id]');
+  if (!button || !authSession?.user) return;
+  button.disabled = true;
+  try {
+    await dataRequest('chat_reports', '', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: {
+        message_id: button.dataset.reportId,
+        reporter_id: authSession.user.id
+      }
+    });
+    communityStatus.textContent = 'Message reported. Thank you.';
+    button.textContent = 'Reported';
+  } catch (error) {
+    communityStatus.textContent = `Unable to report message: ${communityErrorMessage(error)}`;
+    button.disabled = false;
+  }
+});
+
 signOutButton.addEventListener('click', async () => {
   signOutButton.disabled = true;
   profileStatus.textContent = 'Signing out…';
@@ -703,6 +968,7 @@ signOutButton.addEventListener('click', async () => {
     localStorage.removeItem(SESSION_STORAGE_KEY);
     authSession = null;
     renderProfile();
+    updateChatAccess();
     setAuthMode('sign-in');
     profileStatus.textContent = 'You have signed out.';
   } catch (error) {
@@ -759,6 +1025,7 @@ async function restoreAuthSession() {
 }
 
 setAuthMode('sign-in');
+updateChatAccess();
 restoreAuthSession().catch((error) => {
   profileStatus.textContent = `Unable to restore your profile: ${error.message}`;
 });

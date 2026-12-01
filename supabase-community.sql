@@ -1,0 +1,122 @@
+-- Run once in the Supabase SQL Editor to enable the leaderboard and public chat.
+
+create table if not exists public.player_scores (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  display_name text not null check (char_length(display_name) between 1 and 40),
+  best_score integer not null check (best_score >= 0),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.player_scores enable row level security;
+
+drop policy if exists "Scores are public" on public.player_scores;
+create policy "Scores are public"
+  on public.player_scores for select
+  using (true);
+
+drop policy if exists "Players can add their own score" on public.player_scores;
+create policy "Players can add their own score"
+  on public.player_scores for insert to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Players can update their own score" on public.player_scores;
+create policy "Players can update their own score"
+  on public.player_scores for update to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create or replace function public.keep_highest_player_score()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.best_score := greatest(old.best_score, new.best_score);
+  return new;
+end;
+$$;
+
+drop trigger if exists keep_highest_player_score on public.player_scores;
+create trigger keep_highest_player_score
+  before update on public.player_scores
+  for each row execute function public.keep_highest_player_score();
+revoke all on function public.keep_highest_player_score() from public, anon, authenticated;
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  display_name text not null check (char_length(display_name) between 1 and 40),
+  message text not null check (char_length(message) between 1 and 300 and btrim(message) <> ''),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists chat_messages_created_at_idx
+  on public.chat_messages (created_at desc);
+create index if not exists chat_messages_user_created_idx
+  on public.chat_messages (user_id, created_at desc);
+
+alter table public.chat_messages enable row level security;
+
+drop policy if exists "Chat messages are public" on public.chat_messages;
+create policy "Chat messages are public"
+  on public.chat_messages for select
+  using (true);
+
+drop policy if exists "Signed-in players can post messages" on public.chat_messages;
+create policy "Signed-in players can post messages"
+  on public.chat_messages for insert to authenticated
+  with check (auth.uid() = user_id);
+
+create or replace function public.enforce_chat_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  latest_message_at timestamptz;
+begin
+  perform 1 from auth.users where id = new.user_id for update;
+  select created_at into latest_message_at
+    from public.chat_messages
+    where user_id = new.user_id
+    order by created_at desc
+    limit 1;
+
+  if latest_message_at is not null and latest_message_at > now() - interval '3 seconds' then
+    raise exception 'Please wait before sending another message.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_chat_rate_limit on public.chat_messages;
+create trigger enforce_chat_rate_limit
+  before insert on public.chat_messages
+  for each row execute function public.enforce_chat_rate_limit();
+revoke all on function public.enforce_chat_rate_limit() from public, anon, authenticated;
+
+create table if not exists public.chat_reports (
+  message_id uuid not null references public.chat_messages (id) on delete cascade,
+  reporter_id uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (message_id, reporter_id)
+);
+
+alter table public.chat_reports enable row level security;
+
+drop policy if exists "Players can report other players' messages" on public.chat_reports;
+create policy "Players can report other players' messages"
+  on public.chat_reports for insert to authenticated
+  with check (
+    auth.uid() = reporter_id
+    and reporter_id <> (select user_id from public.chat_messages where id = message_id)
+  );
+
+grant usage on schema public to anon, authenticated;
+grant select on public.player_scores to anon, authenticated;
+grant insert, update on public.player_scores to authenticated;
+grant select on public.chat_messages to anon, authenticated;
+grant insert on public.chat_messages to authenticated;
+grant insert on public.chat_reports to authenticated;
