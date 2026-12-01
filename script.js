@@ -22,7 +22,7 @@
 		: 0;
 	backgroundMusic.muted = !musicEnabled;
 	backgroundMusic.volume = 0.35;
-	musicTrackLabel.textContent = `Next game: ${musicTracks[nextMusicTrackIndex].title}`;
+	musicTrackLabel.textContent = `Next song: ${musicTracks[nextMusicTrackIndex].title}`;
 
 	function getAudioContext() {
 	  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
