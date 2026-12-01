@@ -884,7 +884,10 @@ function playerPresenceText(lastSeenAt) {
   if (!Number.isFinite(timestamp)) return 'Activity unknown';
   const elapsed = Date.now() - timestamp;
   if (elapsed >= 0 && elapsed < ACTIVE_PRESENCE_WINDOW_MS) return 'Active';
-  return `Last present at ${new Date(timestamp).toLocaleString()}`;
+  const presentDate = new Date(timestamp);
+  const time = presentDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const date = presentDate.toLocaleDateString();
+  return `Last present at ${time} · ${date}`;
 }
 
 function encodeStoragePath(path) {
