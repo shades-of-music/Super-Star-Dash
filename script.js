@@ -1097,14 +1097,28 @@ function updateChatAccess() {
   chatForm.hidden = !signedIn;
 }
 
-async function loadChatMessages() {
+async function loadChatMessages({ forceBottom = false } = {}) {
   try {
     const rows = await dataRequest(
       'chat_messages',
       'select=id,user_id,display_name,message,created_at&order=created_at.desc&limit=50'
     );
+    const previousScrollTop = chatMessages.scrollTop;
+    const orderedRows = rows.slice().reverse();
+    const currentMessageIds = Array.from(
+      chatMessages.querySelectorAll('.chat-entry'),
+      (item) => item.dataset.messageId
+    );
+    if (
+      orderedRows.length === currentMessageIds.length &&
+      orderedRows.every((row, index) => String(row.id) === currentMessageIds[index])
+    ) {
+      communityStatus.textContent = 'Public chat updates every 5 seconds.';
+      return;
+    }
+
     chatMessages.replaceChildren();
-    if (!rows.length) {
+    if (!orderedRows.length) {
       const empty = document.createElement('li');
       empty.className = 'profile-note';
       empty.textContent = 'No messages yet. Start the conversation!';
@@ -1112,9 +1126,10 @@ async function loadChatMessages() {
       communityStatus.textContent = 'Public chat updates every 5 seconds.';
       return;
     }
-    rows.reverse().forEach((row) => {
+    orderedRows.forEach((row) => {
       const item = document.createElement('li');
       item.className = 'chat-entry';
+      item.dataset.messageId = String(row.id);
       const author = document.createElement('button');
       author.type = 'button';
       author.className = 'chat-author player-profile-link';
@@ -1139,7 +1154,11 @@ async function loadChatMessages() {
       }
       chatMessages.append(item);
     });
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    if (forceBottom) {
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    } else {
+      chatMessages.scrollTop = previousScrollTop;
+    }
     communityStatus.textContent = 'Public chat updates every 5 seconds.';
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
@@ -1156,7 +1175,7 @@ function selectCommunityTab(tab) {
   chatTab.setAttribute('aria-pressed', String(showingChat));
   if (showingChat) {
     updateChatAccess();
-    loadChatMessages();
+    loadChatMessages({ forceBottom: true });
   } else {
     loadLeaderboard();
   }
@@ -1626,7 +1645,7 @@ chatForm.addEventListener('submit', async (event) => {
     });
     chatMessageInput.value = '';
     communityStatus.textContent = 'Message sent.';
-    await loadChatMessages();
+    await loadChatMessages({ forceBottom: true });
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
   } finally {
