@@ -103,6 +103,20 @@
 	};
 
 	const keys = { left: false, right: false };
+	const movementSources = { left: new Set(), right: new Set() };
+	const activePointerDirections = new Map();
+
+	function updateMovementKeys() {
+	  keys.left = movementSources.left.size > 0;
+	  keys.right = movementSources.right.size > 0;
+	}
+
+	function clearMovementInput() {
+	  movementSources.left.clear();
+	  movementSources.right.clear();
+	  activePointerDirections.clear();
+	  updateMovementKeys();
+	}
 
 	function updateHUD() {
 	  scoreEl.textContent = String(game.score);
@@ -111,6 +125,7 @@
 	}
 
 	function resetGame() {
+	  clearMovementInput();
 	  game.score = 0;
 	  game.lives = 3;
 	  game.spawnTimer = 0;
@@ -150,6 +165,7 @@
 
 	function endGame() {
 	  game.state = 'gameover';
+	  clearMovementInput();
 	  stopMusic();
 	  musicTrackLabel.textContent = `Next song: ${musicTracks[nextMusicTrackIndex].title}`;
 	  if (game.score > game.best) {
@@ -500,8 +516,15 @@
 	}
 
 	function handleKeyChange(event, isPressed) {
-	  if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') keys.left = isPressed;
-	  if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') keys.right = isPressed;
+	  let direction = null;
+	  if (event.key === 'ArrowLeft' || event.key.toLowerCase() === 'a') direction = 'left';
+	  if (event.key === 'ArrowRight' || event.key.toLowerCase() === 'd') direction = 'right';
+	  if (!direction) return;
+
+	  const source = `keyboard:${event.code || event.key.toLowerCase()}`;
+	  if (isPressed) movementSources[direction].add(source);
+	  else movementSources[direction].delete(source);
+	  updateMovementKeys();
 	}
 
 	document.addEventListener('keydown', (event) => {
@@ -523,6 +546,8 @@
 	  handleKeyChange(event, false);
 	});
 
+	window.addEventListener('blur', clearMovementInput);
+
 	restartBtn.addEventListener('click', () => {
 	  startGame();
 	});
@@ -530,22 +555,42 @@
 	const fullscreenBtn = document.getElementById('fullscreenBtn');
 	const gameArea = document.querySelector('.game-area');
 
+	function updateFullscreenButton() {
+	  const isFullscreen = document.fullscreenElement === gameArea ||
+		gameArea.classList.contains('fullscreen-fallback');
+	  fullscreenBtn.textContent = isFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
+	}
+
 	fullscreenBtn.addEventListener('click', async () => {
+	  if (gameArea.classList.contains('fullscreen-fallback')) {
+		gameArea.classList.remove('fullscreen-fallback');
+		updateFullscreenButton();
+		return;
+	  }
+
 	  try {
 		if (document.fullscreenElement) {
 		  await document.exitFullscreen();
-		} else {
+		} else if (gameArea.requestFullscreen) {
 		  await gameArea.requestFullscreen();
+		} else {
+		  gameArea.classList.add('fullscreen-fallback');
 		}
 	  } catch (error) {
 		console.error('Unable to toggle fullscreen:', error);
+		if (!document.fullscreenElement) {
+		  gameArea.classList.add('fullscreen-fallback');
+		}
 	  }
+	  updateFullscreenButton();
 	});
 
-	document.addEventListener('fullscreenchange', () => {
-	  fullscreenBtn.textContent = document.fullscreenElement === gameArea
-		? 'Exit Fullscreen'
-		: 'Fullscreen';
+	document.addEventListener('fullscreenchange', updateFullscreenButton);
+	document.addEventListener('keydown', (event) => {
+	  if (event.key === 'Escape' && gameArea.classList.contains('fullscreen-fallback')) {
+		gameArea.classList.remove('fullscreen-fallback');
+		updateFullscreenButton();
+	  }
 	});
 
 	bestEl.textContent = String(game.best);
@@ -553,15 +598,33 @@
 	const leftBtn = document.getElementById('leftBtn');
 const rightBtn = document.getElementById('rightBtn');
 
-rightBtn.addEventListener('pointerdown', () => keys.right = true);
-rightBtn.addEventListener('pointerup', () => keys.right = false);
-rightBtn.addEventListener('pointerleave', () => keys.right = false);
-rightBtn.addEventListener('pointercancel', () => keys.right = false); // Add this
+	function bindMovementButton(button, direction) {
+	  button.addEventListener('pointerdown', (event) => {
+	    event.preventDefault();
+	    button.setPointerCapture(event.pointerId);
+	    activePointerDirections.set(event.pointerId, direction);
+	    movementSources[direction].add(`pointer:${event.pointerId}`);
+	    updateMovementKeys();
+	  });
 
-leftBtn.addEventListener('pointerdown', () => keys.left = true);
-leftBtn.addEventListener('pointerup', () => keys.left = false);
-leftBtn.addEventListener('pointerleave', () => keys.left = false);
-leftBtn.addEventListener('pointercancel', () => keys.left = false); // Add this
+	  button.addEventListener('lostpointercapture', (event) => {
+	    releasePointerMovement(event);
+	  });
+	}
+
+	function releasePointerMovement(event) {
+	  const direction = activePointerDirections.get(event.pointerId);
+	  if (!direction) return;
+
+	  activePointerDirections.delete(event.pointerId);
+	  movementSources[direction].delete(`pointer:${event.pointerId}`);
+	  updateMovementKeys();
+	}
+
+	bindMovementButton(leftBtn, 'left');
+	bindMovementButton(rightBtn, 'right');
+	window.addEventListener('pointerup', releasePointerMovement);
+	window.addEventListener('pointercancel', releasePointerMovement);
 	render();
 	function showAlertList() {
 	// This is your "alert" list (an array of items)
@@ -751,7 +814,9 @@ async function dataRequest(table, query = '', { method = 'GET', body, prefer } =
     if (response.status === 401) {
       clearAuthSession();
     }
-    throw new Error(message);
+    const error = new Error(message);
+    error.code = responseBody?.code;
+    throw error;
   }
   return responseBody;
 }
@@ -1569,7 +1634,16 @@ chatMessages.addEventListener('click', async (event) => {
     });
     communityStatus.textContent = 'Message reported. Thank you.';
     button.textContent = 'Reported';
+    button.setAttribute('aria-label', 'Message reported');
   } catch (error) {
+    const isDuplicateReport = error.code === '23505' ||
+      /duplicate key value violates unique constraint ["']chat_reports_pkey["']/i.test(error.message);
+    if (isDuplicateReport) {
+      communityStatus.textContent = 'You already reported this message.';
+      button.textContent = 'Reported';
+      button.setAttribute('aria-label', 'You already reported this message');
+      return;
+    }
     communityStatus.textContent = `Unable to report message: ${communityErrorMessage(error)}`;
     button.disabled = false;
   }
@@ -1646,6 +1720,7 @@ async function restoreAuthSession() {
 }
 
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') clearMovementInput();
   if (document.visibilityState === 'visible') syncPlayerPresence();
 });
 

@@ -73,13 +73,23 @@
 	  margin: 30px;
 }
 
-.game-area:fullscreen {
+.game-area:fullscreen,
+.game-area.fullscreen-fallback {
   height: 100vh;
+  height: 100dvh;
   background-color: #000;
   overflow: hidden;
 }
 
-.game-area:fullscreen .game-shell {
+.game-area.fullscreen-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  width: 100vw;
+}
+
+.game-area:fullscreen .game-shell,
+.game-area.fullscreen-fallback .game-shell {
   width: 100%;
   max-width: none;
   flex: 1;
@@ -88,7 +98,8 @@
   border-radius: 0;
 }
 
-.game-area:fullscreen .mobile-btns {
+.game-area:fullscreen .mobile-btns,
+.game-area.fullscreen-fallback .mobile-btns {
   flex: 0 0 auto;
 }
 .help-icon {
