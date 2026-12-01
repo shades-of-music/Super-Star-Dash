@@ -630,6 +630,8 @@ span{
 }
 
 .community-dialog {
+  width: calc(100vw - 32px);
+  max-width: none;
   max-height: min(85vh, 760px);
   overflow-y: auto;
 }
