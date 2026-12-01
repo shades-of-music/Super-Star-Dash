@@ -147,6 +147,12 @@ create policy "Signed-in players can post messages"
   on public.chat_messages for insert to authenticated
   with check (auth.uid() = user_id);
 
+drop policy if exists "Players can update their own chat display names" on public.chat_messages;
+create policy "Players can update their own chat display names"
+  on public.chat_messages for update to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
 create or replace function public.enforce_chat_rate_limit()
 returns trigger
 language plpgsql
@@ -200,4 +206,5 @@ grant insert, update on public.player_scores to authenticated;
 grant select, insert, update on public.player_profiles to authenticated;
 grant select on public.chat_messages to anon, authenticated;
 grant insert on public.chat_messages to authenticated;
+grant update (display_name) on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;

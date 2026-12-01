@@ -1097,6 +1097,20 @@ function updateChatAccess() {
   chatForm.hidden = !signedIn;
 }
 
+function getChatUserHue(userId) {
+  let hash = 2166136261;
+  for (let index = 0; index < userId.length; index += 1) {
+    hash = Math.imul(hash ^ userId.charCodeAt(index), 16777619);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x7feb352d);
+  hash ^= hash >>> 15;
+  hash = Math.imul(hash, 0x846ca68b);
+  hash ^= hash >>> 16;
+  const wheelPosition = (hash >>> 0) / 4294967296 * 290;
+  return (wheelPosition < 190 ? wheelPosition : wheelPosition + 70).toFixed(2);
+}
+
 async function loadChatMessages({ forceBottom = false } = {}) {
   try {
     const rows = await dataRequest(
@@ -1105,13 +1119,19 @@ async function loadChatMessages({ forceBottom = false } = {}) {
     );
     const previousScrollTop = chatMessages.scrollTop;
     const orderedRows = rows.slice().reverse();
-    const currentMessageIds = Array.from(
+    const currentMessages = Array.from(
       chatMessages.querySelectorAll('.chat-entry'),
-      (item) => item.dataset.messageId
+      (item) => ({
+        id: item.dataset.messageId,
+        displayName: item.dataset.displayName
+      })
     );
     if (
-      orderedRows.length === currentMessageIds.length &&
-      orderedRows.every((row, index) => String(row.id) === currentMessageIds[index])
+      orderedRows.length === currentMessages.length &&
+      orderedRows.every((row, index) =>
+        String(row.id) === currentMessages[index].id &&
+        row.display_name === currentMessages[index].displayName
+      )
     ) {
       communityStatus.textContent = 'Public chat updates every 5 seconds.';
       return;
@@ -1128,22 +1148,32 @@ async function loadChatMessages({ forceBottom = false } = {}) {
     }
     orderedRows.forEach((row) => {
       const item = document.createElement('li');
-      item.className = 'chat-entry';
+      const isOwnMessage = authSession?.user?.id === row.user_id;
+      item.className = `chat-entry ${isOwnMessage ? 'chat-entry--own' : 'chat-entry--other'}`;
       item.dataset.messageId = String(row.id);
+      item.dataset.displayName = row.display_name;
+      item.style.setProperty('--chat-user-hue', getChatUserHue(row.user_id));
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-bubble';
+      const meta = document.createElement('div');
+      meta.className = 'chat-meta';
       const author = document.createElement('button');
       author.type = 'button';
       author.className = 'chat-author player-profile-link';
       author.dataset.playerId = row.user_id;
       author.textContent = row.display_name;
+      if (!isOwnMessage) meta.append(author);
       const timestamp = document.createElement('time');
       timestamp.className = 'chat-time';
       timestamp.dateTime = row.created_at;
       timestamp.textContent = new Date(row.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      meta.append(timestamp);
       const message = document.createElement('p');
       message.className = 'chat-message';
       message.textContent = row.message;
-      item.append(author, timestamp, message);
-      if (authSession?.user && row.user_id !== authSession.user.id) {
+      bubble.append(meta, message);
+      item.append(bubble);
+      if (authSession?.user && !isOwnMessage) {
         const report = document.createElement('button');
         report.className = 'chat-report-button';
         report.type = 'button';
@@ -1370,8 +1400,14 @@ profileNameForm.addEventListener('submit', async (event) => {
           method: 'PATCH',
           prefer: 'return=minimal',
           body: { display_name: username }
+        }),
+        dataRequest('chat_messages', `user_id=eq.${encodeURIComponent(user.id)}`, {
+          method: 'PATCH',
+          prefer: 'return=minimal',
+          body: { display_name: username }
         })
       ]);
+      if (communityDialog.open && !chatPanel.hidden) await loadChatMessages();
       profileStatus.textContent = 'Username updated.';
     } catch (error) {
       profileStatus.textContent = `Username updated, but the community profile could not be updated: ${communityErrorMessage(error)}`;
