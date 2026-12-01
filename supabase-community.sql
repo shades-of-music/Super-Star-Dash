@@ -148,10 +148,42 @@ create policy "Signed-in players can post messages"
   with check (auth.uid() = user_id);
 
 drop policy if exists "Players can update their own chat display names" on public.chat_messages;
-create policy "Players can update their own chat display names"
-  on public.chat_messages for update to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+drop trigger if exists prevent_chat_message_edits on public.chat_messages;
+drop function if exists public.prevent_chat_message_edits();
+revoke update on public.chat_messages from authenticated;
+revoke update (display_name) on public.chat_messages from authenticated;
+
+create or replace function public.sync_chat_message_display_names()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if tg_op = 'UPDATE' and new.display_name is not distinct from old.display_name then
+    return new;
+  end if;
+
+  update public.chat_messages
+    set display_name = new.display_name
+    where user_id = new.user_id
+      and display_name is distinct from new.display_name;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists sync_chat_message_display_names on public.player_profiles;
+create trigger sync_chat_message_display_names
+  after insert or update on public.player_profiles
+  for each row execute function public.sync_chat_message_display_names();
+revoke all on function public.sync_chat_message_display_names() from public, anon, authenticated;
+
+update public.chat_messages as messages
+  set display_name = profiles.display_name
+  from public.player_profiles as profiles
+  where profiles.user_id = messages.user_id
+    and messages.display_name is distinct from profiles.display_name;
 
 create or replace function public.enforce_chat_rate_limit()
 returns trigger
@@ -206,5 +238,4 @@ grant insert, update on public.player_scores to authenticated;
 grant select, insert, update on public.player_profiles to authenticated;
 grant select on public.chat_messages to anon, authenticated;
 grant insert on public.chat_messages to authenticated;
-grant update (display_name) on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;

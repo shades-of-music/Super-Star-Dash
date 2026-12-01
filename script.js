@@ -855,7 +855,10 @@ function communityErrorMessage(error) {
   const message = error.message || 'Community request failed.';
   const missingTable = /could not find the table|schema cache|relation .* does not exist/i.test(message);
   const missingBucket = /bucket not found/i.test(message);
-  return missingTable || missingBucket ? `${COMMUNITY_SETUP_MESSAGE} ${message}` : message;
+  const missingChatPermission = /permission denied for table chat_messages/i.test(message);
+  return missingTable || missingBucket || missingChatPermission
+    ? `${COMMUNITY_SETUP_MESSAGE} ${message}`
+    : message;
 }
 
 function getDisplayName(user = authSession?.user) {
@@ -1397,11 +1400,6 @@ profileNameForm.addEventListener('submit', async (event) => {
       await Promise.all([
         saveOwnPlayerProfile({ display_name: username }),
         dataRequest('player_scores', `user_id=eq.${encodeURIComponent(user.id)}`, {
-          method: 'PATCH',
-          prefer: 'return=minimal',
-          body: { display_name: username }
-        }),
-        dataRequest('chat_messages', `user_id=eq.${encodeURIComponent(user.id)}`, {
           method: 'PATCH',
           prefer: 'return=minimal',
           body: { display_name: username }
