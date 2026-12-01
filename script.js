@@ -1436,7 +1436,10 @@ profileCountryForm.addEventListener('submit', async (event) => {
 
 footerToggleButton.addEventListener('click', () => {
   const isCollapsed = document.querySelector('.footer').classList.toggle('footer-collapsed');
-  footerToggleButton.textContent = isCollapsed ? 'Show footer' : 'Hide footer';
+  footerToggleButton.textContent = isCollapsed ? '⛶' : '−';
+  const action = isCollapsed ? 'Restore footer' : 'Minimize footer';
+  footerToggleButton.setAttribute('aria-label', action);
+  footerToggleButton.title = action;
   footerToggleButton.setAttribute('aria-expanded', String(!isCollapsed));
 });
 
