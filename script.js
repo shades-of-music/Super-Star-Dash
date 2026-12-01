@@ -509,10 +509,34 @@ window.addEventListener('scroll', () => {
 });
 function toggleMenu() {
   const menu = document.getElementById('menu');
-  const container = document.querySelector('.container');
-  menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
-  container.classList.toggle('change');
+  setMenuOpen(menu.hidden);
 }
+
+function setMenuOpen(isOpen) {
+  const menu = document.getElementById('menu');
+  const toggle = document.getElementById('menuToggleButton');
+  menu.hidden = !isOpen;
+  toggle.classList.toggle('change', isOpen);
+  toggle.setAttribute('aria-expanded', String(isOpen));
+  toggle.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+}
+document.getElementById('menuToggleButton').addEventListener('click', toggleMenu);
+
+function toggleForm() {
+  const form = document.getElementById('contactForm');
+  setFormOpen(form.hidden);
+}
+
+function setFormOpen(isOpen) {
+  const form = document.getElementById('contactForm');
+  const toggle = document.getElementById('formToggleButton');
+  form.hidden = !isOpen;
+  toggle.classList.toggle('change', isOpen);
+  toggle.setAttribute('aria-expanded', String(isOpen));
+  toggle.setAttribute('aria-label', isOpen ? 'Close form' : 'Open form');
+}
+document.getElementById('formToggleButton').addEventListener('click', toggleForm);
+
 
 const SUPABASE_URL = 'https://amfiriehsxnkchazvhmg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Bhb4irM18y36q4hF2CQsAg_HsaTwQXZ';
@@ -521,14 +545,21 @@ const SESSION_STORAGE_KEY = 'starDashAuthSession';
 const COMMUNITY_SETUP_MESSAGE = 'Community features need setup: run supabase-community.sql in your Supabase SQL Editor.';
 const profileDialog = document.getElementById('profileDialog');
 const profileButton = document.getElementById('profileButton');
+const profilePasswordResetButton = document.getElementById('profilePasswordResetButton');
 const profileStatus = document.getElementById('profileStatus');
 const signedOutProfile = document.getElementById('signedOutProfile');
 const signedInProfile = document.getElementById('signedInProfile');
 const authForm = document.getElementById('authForm');
+const authModeButtons = document.getElementById('authModeButtons');
 const displayNameField = document.getElementById('displayNameField');
 const displayNameInput = document.getElementById('displayNameInput');
 const emailInput = document.getElementById('emailInput');
 const passwordInput = document.getElementById('passwordInput');
+const forgotPasswordButton = document.getElementById('forgotPasswordButton');
+const passwordResetForm = document.getElementById('passwordResetForm');
+const newPasswordInput = document.getElementById('newPasswordInput');
+const confirmPasswordInput = document.getElementById('confirmPasswordInput');
+const passwordResetSubmitButton = document.getElementById('passwordResetSubmitButton');
 const profileDisplayName = document.getElementById('profileDisplayName');
 const profileEmail = document.getElementById('profileEmail');
 const authSubmitButton = document.getElementById('authSubmitButton');
@@ -544,6 +575,7 @@ const chatMessages = document.getElementById('chatMessages');
 const chatForm = document.getElementById('chatForm');
 const chatMessageInput = document.getElementById('chatMessageInput');
 const chatSendButton = document.getElementById('chatSendButton');
+const footerToggleButton = document.getElementById('footerToggleButton');
 const communityLoginButton = document.getElementById('communityLoginButton');
 const leaderboardPanel = document.getElementById('leaderboardPanel');
 const chatPanel = document.getElementById('chatPanel');
@@ -552,6 +584,7 @@ const chatTab = document.getElementById('chatTab');
 let authMode = 'sign-in';
 let authSession = null;
 let chatRefreshTimer = null;
+let passwordRecoverySession = null;
 
 class AuthRequestError extends Error {
   constructor(message, status) {
@@ -773,6 +806,7 @@ function setAuthMode(mode) {
   authMode = mode;
   const creatingAccount = mode === 'sign-up';
   resendConfirmationButton.hidden = true;
+  forgotPasswordButton.hidden = creatingAccount;
   displayNameField.hidden = !creatingAccount;
   displayNameInput.required = creatingAccount;
   passwordInput.autocomplete = creatingAccount ? 'new-password' : 'current-password';
@@ -786,6 +820,30 @@ function setAuthMode(mode) {
     : 'Sign in to view your profile.';
 }
 
+function showSignInForm(statusMessage) {
+  passwordRecoverySession = null;
+  authModeButtons.hidden = false;
+  authForm.hidden = false;
+  forgotPasswordButton.hidden = false;
+  passwordResetForm.hidden = true;
+  passwordResetForm.reset();
+  setAuthMode('sign-in');
+  if (statusMessage) profileStatus.textContent = statusMessage;
+}
+
+function showPasswordResetForm(session) {
+  passwordRecoverySession = session;
+  authModeButtons.hidden = true;
+  authForm.hidden = true;
+  forgotPasswordButton.hidden = true;
+  resendConfirmationButton.hidden = true;
+  passwordResetForm.hidden = false;
+  signedOutProfile.hidden = false;
+  signedInProfile.hidden = true;
+  profileStatus.textContent = 'Choose a new password for your account.';
+  if (!profileDialog.open) profileDialog.showModal();
+}
+
 async function refreshAuthSession(refreshToken) {
   const session = await authRequest('/token?grant_type=refresh_token', {
     body: { refresh_token: refreshToken }
@@ -796,19 +854,53 @@ async function refreshAuthSession(refreshToken) {
   };
 }
 
+async function requestPasswordReset(email, button) {
+  button.disabled = true;
+  profileStatus.textContent = 'Requesting a password reset link…';
+  try {
+    await authRequest(`/recover?redirect_to=${encodeURIComponent(AUTH_REDIRECT_URL)}`, {
+      body: { email }
+    });
+    profileStatus.textContent = 'If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.';
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to request a password reset link.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 profileButton.addEventListener('click', () => {
-  document.getElementById('menu').style.display = 'none';
-  document.querySelector('.container').classList.remove('change');
+  setMenuOpen(false);
   renderProfile();
   profileDialog.showModal();
+});
+
+profilePasswordResetButton.addEventListener('click', () => {
+  const email = authSession?.user?.email;
+  if (!email) {
+    profileStatus.textContent = 'Your account does not have an email address for password recovery.';
+    return;
+  }
+  requestPasswordReset(email, profilePasswordResetButton);
 });
 
 document.getElementById('closeProfileButton').addEventListener('click', () => {
   profileDialog.close();
 });
 
+footerToggleButton.addEventListener('click', () => {
+  const isCollapsed = document.querySelector('.footer').classList.toggle('footer-collapsed');
+  footerToggleButton.textContent = isCollapsed ? 'Show footer' : 'Hide footer';
+  footerToggleButton.setAttribute('aria-expanded', String(!isCollapsed));
+});
+
 signInModeButton.addEventListener('click', () => setAuthMode('sign-in'));
 createModeButton.addEventListener('click', () => setAuthMode('sign-up'));
+
+forgotPasswordButton.addEventListener('click', async () => {
+  if (!emailInput.reportValidity()) return;
+  requestPasswordReset(emailInput.value.trim(), forgotPasswordButton);
+});
 
 authForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -856,6 +948,39 @@ authForm.addEventListener('submit', async (event) => {
     profileStatus.textContent = error.message || 'Unable to complete the authentication request.';
   } finally {
     authSubmitButton.disabled = false;
+  }
+});
+
+document.getElementById('cancelPasswordResetButton').addEventListener('click', () => {
+  showSignInForm();
+});
+
+passwordResetForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!passwordRecoverySession) {
+    profileStatus.textContent = 'This password reset link is invalid or has expired. Request a new one to continue.';
+    showSignInForm(profileStatus.textContent);
+    return;
+  }
+  if (newPasswordInput.value !== confirmPasswordInput.value) {
+    profileStatus.textContent = 'The passwords do not match.';
+    confirmPasswordInput.focus();
+    return;
+  }
+
+  passwordResetSubmitButton.disabled = true;
+  profileStatus.textContent = 'Updating your password…';
+  try {
+    await authRequest('/user', {
+      method: 'PUT',
+      accessToken: passwordRecoverySession.accessToken,
+      body: { password: newPasswordInput.value }
+    });
+    showSignInForm('Password updated. Sign in with your new password.');
+  } catch (error) {
+    profileStatus.textContent = error.message || 'Unable to update your password.';
+  } finally {
+    passwordResetSubmitButton.disabled = false;
   }
 });
 
@@ -1020,8 +1145,27 @@ async function restoreAuthSession() {
   }
 }
 
+function handlePasswordRecoveryRedirect() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  if (params.get('type') !== 'recovery') return false;
+
+  const accessToken = params.get('access_token');
+  const recoveryError = params.get('error_description') || params.get('error');
+  history.replaceState(null, document.title, `${location.pathname}${location.search}`);
+  if (recoveryError || !accessToken) {
+    profileDialog.showModal();
+    profileStatus.textContent = recoveryError || 'This password reset link is invalid or has expired. Request a new one to continue.';
+    return true;
+  }
+
+  showPasswordResetForm({ accessToken });
+  return true;
+}
+
 setAuthMode('sign-in');
 updateChatAccess();
-restoreAuthSession().catch((error) => {
-  profileStatus.textContent = `Unable to restore your profile: ${error.message}`;
-});
+if (!handlePasswordRecoveryRedirect()) {
+  restoreAuthSession().catch((error) => {
+    profileStatus.textContent = `Unable to restore your profile: ${error.message}`;
+  });
+}

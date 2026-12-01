@@ -26,7 +26,13 @@
   box-sizing: border-box;
   z-index: 1000;
   background: rgba(10, 13, 24, 0);
-  border-radius: 0; /* Removes the curved corners so it looks like a flat edge */
+  border-radius: 0 0 12px 12px;
+  transform: none;
+  justify-content: center;
+}
+
+.topbar.scrolled .title {
+  display: none;
 }
 	html, body {
 	  margin: 0;
@@ -57,13 +63,11 @@
 	.game-shell {
 	  width: 80vw;
 	  max-width: 90%;
-	  min-height: 80vh;
 	  background: var(--panel);
 	  border: 1px solid var(--panel-border);
 	  border-radius: 18px;
 	  box-shadow: 0 20px 50px rgba(0,0,0,0.45);
 	  backdrop-filter: blur(12px);
-	  overflow: scroll;
 	  position: relative;
 	  text-align: center;
 	  margin: 30px;
@@ -100,9 +104,6 @@
 	background: none;
 	color: var(--text);
 	box-shadow: none; /* Shows the question mark button on phones */
-  }
-  .game-shell{
-	  overflow-y: scroll;
   }
 }
 
@@ -183,9 +184,39 @@
 	  background: rgba(12, 16, 30, 0.7);
 	}
 
+.footer.footer-collapsed {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+}
+
+.footer.footer-collapsed > :not(.footer-toggle-button):not(#restartBtn) {
+  display: none;
+}
+
+.footer.footer-collapsed #restartBtn,
+.footer.footer-collapsed .footer-toggle-button {
+  margin: 0;
+}
+
+.footer.footer-collapsed #restartBtn {
+  padding: 10px 18px;
+  font-size: 0.9rem;
+}
+
+.footer-toggle-button {
+  padding: 8px 12px;
+  min-height: 44px;
+  font-size: 1rem;
+}
+
 	.help {
 	  color: var(--muted);
-	  font-size: 0.9rem;
+	  font-size: clamp(0.9rem, 1.1vw, 1rem);
+	  line-height: 1.5;
 	}
 	 .button{
 			padding: 0;
@@ -215,13 +246,17 @@
 	  transition: transform 0.15s ease, box-shadow 0.15s ease;
 	  box-shadow: 0 8px 18px rgba(82, 156, 255, 0.35);
 	}
-	/* Hide buttons on computers by default */
 .mobile-btns {
-  display: none;
+	  display: flex;
+	  gap: 10px;
+	  justify-content: space-between;
+	  width: 100%;
+	  max-width: 95%;
+	  padding: 10px;
 }
 span{
 	color: black;
-	font-size: 1.7vw;
+	font-size: inherit;
 }
 .sup{
 	font-family: Space Mono;
@@ -229,44 +264,75 @@ span{
 	font-size: 25px;
 }
 .container {
-  display: inline-block;
-  justify-self: start; /* Forces the button to the left */
-  cursor: pointer;
-  position: relative;
-  margin: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1101;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.container:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .bar1, .bar2, .bar3 {
-  width: 35px;
-  height: 4px;
+  display: block;
+  width: 24px;
+  height: 3px;
   background-color: #FFFFFF;
-  margin: 6px 0;
+  margin: 0;
   transition: 0.4s;
 }
 
 #menu {
- display: none;
-  position: relative;
-  top: 35px;
-  left: 0; /* This forces the menu to align to the left */
+  position: fixed;
+  top: 60px;
+  left: 8px;
   background: #141d35;
   color: white;
   padding: 10px;
-  margin: 5px;
   border-radius: 20px;
   z-index: 1500;
-  position: absolute;
   width: 180px;
 }
 
-#menu a {
+#menu[hidden] {
+  display: none;
+}
+
+#menu a,
+#menu .form-toggle-button {
   color: white;
   text-decoration: none;
   padding: 5px 10px;
   display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  cursor: pointer;
 }
 
-#menu a:hover {
+#menu a:hover,
+#menu .form-toggle-button:hover {
   background: #555;
 }
 
@@ -277,6 +343,10 @@ span{
 
 .profile-dialog {
   width: min(92vw, 430px);
+  max-height: min(90vh, 760px);
+  overflow-y: auto;
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 24px;
   color: var(--text);
   background: #141d35;
@@ -367,6 +437,16 @@ span{
 .auth-submit-button:disabled {
   cursor: wait;
   opacity: 0.65;
+}
+
+.forgot-password-button {
+  display: block;
+  margin: 10px auto 0;
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--accent);
+  box-shadow: none;
+  text-transform: none;
 }
 
 .profile-label,
@@ -476,7 +556,7 @@ span{
 
 .chat-time {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 1rem;
 }
 
 .chat-report-button {
@@ -484,7 +564,7 @@ span{
   padding: 4px 8px;
   background: #392535;
   color: var(--text);
-  font-size: 0.7rem;
+  font-size: 1rem;
 }
 
 .chat-form textarea {
@@ -503,18 +583,70 @@ span{
   outline-offset: 2px;
 }
 
-.change .bar1 { transform: translate(0, 11px) rotate(-45deg); }
+.change .bar1 { transform: translate(0, 8px) rotate(-45deg); }
 .change .bar2 { opacity: 0; }
-.change .bar3 { transform: translate(0, -11px) rotate(45deg); }
-/* Show touch controls only on smaller screens */
+.change .bar3 { transform: translate(0, -8px) rotate(45deg); }
+/* Adapt game controls and footer to narrow viewports */
 @media (max-width: 767px) {
-  .mobile-btns {
-	display: flex;
-	gap: 10px;
-	justify-content: space-between; /* Pushes the buttons to opposite sides */
- 	width: 100%;
-	max-width: 95%;				  /* Takes up the full width */
- 	padding: 10px;
+  .topbar,
+  .topbar.scrolled {
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    padding: 10px 12px 10px 62px;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .topbar.scrolled {
+    padding: 6px 12px 6px 62px;
+    flex-wrap: nowrap;
+    justify-content: center;
+  }
+  .title {
+    font-size: clamp(1rem, 4vw, 1.35rem);
+  }
+  .sup {
+    font-size: clamp(16px, 4.5vw, 22px);
+  }
+  .stats {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .topbar.scrolled .stats {
+    flex: 1 1 auto;
+    justify-content: center;
+    gap: 4px;
+  }
+  .badge {
+    padding: 5px 7px;
+    font-size: clamp(1rem, 3vw, 1.1rem);
+    white-space: nowrap;
+  }
+  .footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .footer > .help,
+  .footer > #restartBtn,
+  .footer > #footerToggleButton {
+    grid-column: 1 / -1;
+  }
+  .footer > button {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+  .footer.footer-collapsed {
+    display: flex;
+    width: 100%;
+  }
+  .profile-dialog {
+    max-height: 90dvh;
+    padding: 16px;
   }
   body{
 	  overflow-x: hidden;
