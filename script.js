@@ -1,7 +1,3 @@
-alert("as with all of my projects, i would like to remind you that God loves you, and He sent his son to die for you so that you could spend eternity with him! ❤️");
-    alert("you can find me on Sololearn at https://www.sololearn.com/en/profile/20511470");
-    alert("ps made with HTML, CSS, JS; repository is on GitHub, website hosted by Netlify; licensed under the MIT License");
-	alert("IF THE SPACESHIP FREEZES ON THE SIDE OF THE SCREEN, PRESS THE BUTTON FOR THAT SIDE AND THEN THE OTHER!");
 	const canvas = document.getElementById('gameCanvas');
 	const ctx = canvas.getContext('2d');
 	const scoreEl = document.getElementById('score');
