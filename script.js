@@ -1002,7 +1002,7 @@ authForm.addEventListener('submit', async (event) => {
       } else {
         setAuthMode('sign-in');
         resendConfirmationButton.hidden = false;
-        profileStatus.textContent = 'Account created. Check your email to confirm it, then sign in.';
+        profileStatus.textContent = 'If this email is already registered, sign in instead. If this is a new account, check your email to confirm it.';
       }
     } else {
       const session = await authRequest('/token?grant_type=password', {
