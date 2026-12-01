@@ -770,6 +770,25 @@ span{
   line-height: 1.4;
 }
 
+.chat-image {
+  display: block;
+  width: auto;
+  max-width: min(100%, 420px);
+  max-height: 320px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.chat-image + .chat-message {
+  margin-top: 8px;
+}
+
+.chat-image-error {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
 .chat-time {
   color: rgba(255, 255, 255, 0.7);
   font-size: 0.65rem;
@@ -793,6 +812,22 @@ span{
   color: var(--text);
   font: inherit;
   resize: vertical;
+}
+
+.chat-image-upload {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.chat-image-upload input {
+  width: 100%;
+  min-width: 0;
+  color: var(--muted);
+  font: inherit;
 }
 
 .chat-form textarea:focus-visible {

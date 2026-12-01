@@ -204,11 +204,15 @@
       <ol id="chatMessages" class="chat-messages" aria-label="Public chat messages" aria-live="polite"></ol>
       <button id="communityLoginButton" class="auth-submit-button" type="button">Log in to chat</button>
       <form id="chatForm" class="chat-form">
-        <label class="profile-field" for="chatMessageInput">Message (up to 300 characters)</label>
-        <textarea id="chatMessageInput" name="message" maxlength="300" rows="2" required></textarea>
+        <label class="profile-field" for="chatMessageInput">Message (up to 300 characters; optional with an image)</label>
+        <textarea id="chatMessageInput" name="message" maxlength="300" rows="2"></textarea>
+        <label class="chat-image-upload" for="chatImageInput">
+          Attach image (PNG, JPEG, or WebP; up to 2 MB)
+          <input id="chatImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp">
+        </label>
         <button id="chatSendButton" class="auth-submit-button" type="submit">Send message</button>
       </form>
-      <p class="profile-note">Chat is public. Be kind; messages can be reported.</p>
+      <p class="profile-note">Chat and uploaded images are public. Be kind; messages can be reported.</p>
     </section>
   </dialog>
 	<script src="script.js"></script>

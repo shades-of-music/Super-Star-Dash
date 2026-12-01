@@ -126,9 +126,27 @@ create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 40),
-  message text not null check (char_length(message) between 1 and 300 and btrim(message) <> ''),
+  message text not null,
+  image_path text,
   created_at timestamptz not null default now()
 );
+
+alter table public.chat_messages add column if not exists image_path text;
+alter table public.chat_messages drop constraint if exists chat_messages_message_check;
+alter table public.chat_messages drop constraint if exists chat_messages_message_or_image_check;
+alter table public.chat_messages
+  add constraint chat_messages_message_or_image_check
+  check (
+    char_length(message) <= 300
+    and (
+      (btrim(message) <> '' and char_length(message) >= 1)
+      or (image_path is not null and btrim(message) = '')
+    )
+    and (
+      image_path is null
+      or left(image_path, char_length(user_id::text) + 1) = user_id::text || '/'
+    )
+  );
 
 create index if not exists chat_messages_created_at_idx
   on public.chat_messages (created_at desc);
@@ -145,7 +163,13 @@ create policy "Chat messages are public"
 drop policy if exists "Signed-in players can post messages" on public.chat_messages;
 create policy "Signed-in players can post messages"
   on public.chat_messages for insert to authenticated
-  with check (auth.uid() = user_id);
+  with check (
+    auth.uid() = user_id
+    and (
+      image_path is null
+      or split_part(image_path, '/', 1) = auth.uid()::text
+    )
+  );
 
 drop policy if exists "Players can update their own chat display names" on public.chat_messages;
 drop trigger if exists prevent_chat_message_edits on public.chat_messages;
@@ -184,6 +208,27 @@ update public.chat_messages as messages
   from public.player_profiles as profiles
   where profiles.user_id = messages.user_id
     and messages.display_name is distinct from profiles.display_name;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'chat-images',
+  'chat-images',
+  true,
+  2097152,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Players can upload their own chat images" on storage.objects;
+create policy "Players can upload their own chat images"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'chat-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
 
 create or replace function public.enforce_chat_rate_limit()
 returns trigger

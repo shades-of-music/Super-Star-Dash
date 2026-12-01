@@ -687,6 +687,9 @@ const SESSION_STORAGE_KEY = 'starDashAuthSession';
 const COMMUNITY_SETUP_MESSAGE = 'Community features need setup: run the latest supabase-community.sql in your Supabase SQL Editor.';
 const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
+const CHAT_IMAGES_BUCKET = 'chat-images';
+const MAX_CHAT_IMAGE_SIZE = 2 * 1024 * 1024;
+const CHAT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 const ACTIVE_PRESENCE_WINDOW_MS = 5 * 60 * 1000;
 const profileDialog = document.getElementById('profileDialog');
 const playerProfileDialog = document.getElementById('playerProfileDialog');
@@ -738,6 +741,7 @@ const leaderboardList = document.getElementById('leaderboardList');
 const chatMessages = document.getElementById('chatMessages');
 const chatForm = document.getElementById('chatForm');
 const chatMessageInput = document.getElementById('chatMessageInput');
+const chatImageInput = document.getElementById('chatImageInput');
 const chatSendButton = document.getElementById('chatSendButton');
 const footerToggleButton = document.getElementById('footerToggleButton');
 const communityLoginButton = document.getElementById('communityLoginButton');
@@ -1118,7 +1122,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
   try {
     const rows = await dataRequest(
       'chat_messages',
-      'select=id,user_id,display_name,message,created_at&order=created_at.desc&limit=50'
+      'select=id,user_id,display_name,message,image_path,created_at&order=created_at.desc&limit=50'
     );
     const previousScrollTop = chatMessages.scrollTop;
     const orderedRows = rows.slice().reverse();
@@ -1126,14 +1130,16 @@ async function loadChatMessages({ forceBottom = false } = {}) {
       chatMessages.querySelectorAll('.chat-entry'),
       (item) => ({
         id: item.dataset.messageId,
-        displayName: item.dataset.displayName
+        displayName: item.dataset.displayName,
+        imagePath: item.dataset.imagePath || null
       })
     );
     if (
       orderedRows.length === currentMessages.length &&
       orderedRows.every((row, index) =>
         String(row.id) === currentMessages[index].id &&
-        row.display_name === currentMessages[index].displayName
+        row.display_name === currentMessages[index].displayName &&
+        (row.image_path || null) === currentMessages[index].imagePath
       )
     ) {
       communityStatus.textContent = 'Public chat updates every 5 seconds.';
@@ -1155,6 +1161,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
       item.className = `chat-entry ${isOwnMessage ? 'chat-entry--own' : 'chat-entry--other'}`;
       item.dataset.messageId = String(row.id);
       item.dataset.displayName = row.display_name;
+      item.dataset.imagePath = row.image_path || '';
       item.style.setProperty('--chat-user-hue', getChatUserHue(row.user_id));
       const bubble = document.createElement('div');
       bubble.className = 'chat-bubble';
@@ -1171,10 +1178,28 @@ async function loadChatMessages({ forceBottom = false } = {}) {
       timestamp.dateTime = row.created_at;
       timestamp.textContent = new Date(row.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       meta.append(timestamp);
-      const message = document.createElement('p');
-      message.className = 'chat-message';
-      message.textContent = row.message;
-      bubble.append(meta, message);
+      bubble.append(meta);
+      if (row.image_path) {
+        const image = document.createElement('img');
+        image.className = 'chat-image';
+        image.src = `${SUPABASE_URL}/storage/v1/object/public/${CHAT_IMAGES_BUCKET}/${encodeStoragePath(row.image_path)}`;
+        image.alt = `Image shared by ${row.display_name}`;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        image.addEventListener('error', () => {
+          const unavailable = document.createElement('span');
+          unavailable.className = 'chat-image-error';
+          unavailable.textContent = 'Image unavailable';
+          image.replaceWith(unavailable);
+        }, { once: true });
+        bubble.append(image);
+      }
+      if (row.message) {
+        const message = document.createElement('p');
+        message.className = 'chat-message';
+        message.textContent = row.message;
+        bubble.append(message);
+      }
       item.append(bubble);
       if (authSession?.user && !isOwnMessage) {
         const report = document.createElement('button');
@@ -1663,27 +1688,53 @@ chatForm.addEventListener('submit', async (event) => {
     return;
   }
   const message = chatMessageInput.value.trim();
-  if (!message) return;
+  const imageFile = chatImageInput.files?.[0] || null;
+  if (!message && !imageFile) {
+    communityStatus.textContent = 'Write a message or attach an image.';
+    return;
+  }
+  if (imageFile && !CHAT_IMAGE_TYPES.has(imageFile.type)) {
+    communityStatus.textContent = 'Choose a PNG, JPEG, or WebP image.';
+    chatImageInput.focus();
+    return;
+  }
+  if (imageFile && imageFile.size > MAX_CHAT_IMAGE_SIZE) {
+    communityStatus.textContent = 'Chat images must be 2 MB or smaller.';
+    chatImageInput.focus();
+    return;
+  }
 
   chatSendButton.disabled = true;
-  communityStatus.textContent = 'Sending message…';
+  chatImageInput.disabled = true;
+  communityStatus.textContent = imageFile ? 'Sending message and image…' : 'Sending message…';
   try {
+    let imagePath = null;
+    if (imageFile) {
+      imagePath = `${authSession.user.id}/${crypto.randomUUID()}`;
+      await storageRequest(`object/${CHAT_IMAGES_BUCKET}/${encodeStoragePath(imagePath)}`, {
+        method: 'POST',
+        body: imageFile,
+        contentType: imageFile.type
+      });
+    }
     await dataRequest('chat_messages', '', {
       method: 'POST',
       prefer: 'return=minimal',
       body: {
         user_id: authSession.user.id,
         display_name: getDisplayName(),
-        message
+        message,
+        image_path: imagePath
       }
     });
-    chatMessageInput.value = '';
+    chatForm.reset();
     communityStatus.textContent = 'Message sent.';
     await loadChatMessages({ forceBottom: true });
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
   } finally {
     chatSendButton.disabled = false;
+    chatImageInput.disabled = false;
   }
 });
 
