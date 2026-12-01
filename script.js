@@ -699,6 +699,7 @@ const authForm = document.getElementById('authForm');
 const oauthSignInOptions = document.getElementById('oauthSignInOptions');
 const githubSignInButton = document.getElementById('githubSignInButton');
 const microsoftSignInButton = document.getElementById('microsoftSignInButton');
+const googleSignInButton = document.getElementById('googleSignInButton');
 const authModeButtons = document.getElementById('authModeButtons');
 const displayNameField = document.getElementById('displayNameField');
 const displayNameInput = document.getElementById('displayNameInput');
@@ -1452,6 +1453,7 @@ function startOAuthSignIn(provider) {
 
 githubSignInButton.addEventListener('click', () => startOAuthSignIn('github'));
 microsoftSignInButton.addEventListener('click', () => startOAuthSignIn('azure'));
+googleSignInButton.addEventListener('click', () => startOAuthSignIn('google'));
 
 forgotPasswordButton.addEventListener('click', async () => {
   if (!emailInput.reportValidity()) return;

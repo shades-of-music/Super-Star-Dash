@@ -500,6 +500,10 @@ span{
   gap: 8px;
 }
 
+.auth-provider-buttons + .auth-provider-buttons {
+  margin-top: 8px;
+}
+
 .auth-provider-button {
   flex: 1;
   background: #263757;
