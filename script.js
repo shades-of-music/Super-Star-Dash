@@ -701,7 +701,6 @@ const signedInProfile = document.getElementById('signedInProfile');
 const authForm = document.getElementById('authForm');
 const oauthSignInOptions = document.getElementById('oauthSignInOptions');
 const githubSignInButton = document.getElementById('githubSignInButton');
-const googleSignInButton = document.getElementById('googleSignInButton');
 const authModeButtons = document.getElementById('authModeButtons');
 const displayNameField = document.getElementById('displayNameField');
 const displayNameInput = document.getElementById('displayNameInput');
@@ -1534,7 +1533,6 @@ function startOAuthSignIn(provider) {
 }
 
 githubSignInButton.addEventListener('click', () => startOAuthSignIn('github'));
-googleSignInButton.addEventListener('click', () => startOAuthSignIn('google'));
 
 forgotPasswordButton.addEventListener('click', async () => {
   if (!emailInput.reportValidity()) return;
