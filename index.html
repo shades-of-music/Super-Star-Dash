@@ -106,6 +106,7 @@
         <div class="auth-provider-divider" aria-hidden="true"><span>or continue with</span></div>
         <div class="auth-provider-buttons">
           <button id="githubSignInButton" class="auth-provider-button" type="button">GitHub</button>
+          <button id="googleSignInButton" class="auth-provider-button" type="button">Google</button>
         </div>
       </div>
       <button id="forgotPasswordButton" class="forgot-password-button" type="button">Forgot password?</button>
@@ -139,6 +140,14 @@
         </div>
       </div>
       <p class="profile-note">Your picture, country, and activity are visible to signed-in players.</p>
+      <section class="provider-connections" aria-labelledby="providerConnectionsTitle">
+        <p id="providerConnectionsTitle" class="profile-label">Connected sign-in methods</p>
+        <p class="profile-note">Link a provider to sign in to this same account with it.</p>
+        <div class="auth-provider-buttons">
+          <button id="linkGithubButton" class="auth-provider-button" type="button">Link GitHub</button>
+          <button id="linkGoogleButton" class="auth-provider-button" type="button">Link Google</button>
+        </div>
+      </section>
       <form id="profilePictureForm">
         <label class="profile-field" for="profilePictureInput">
           Profile picture (PNG, JPEG, or WebP; up to 2 MB)

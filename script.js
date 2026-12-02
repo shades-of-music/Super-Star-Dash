@@ -682,8 +682,12 @@ document.getElementById('formToggleButton').addEventListener('click', toggleForm
 
 const SUPABASE_URL = 'https://amfiriehsxnkchazvhmg.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Bhb4irM18y36q4hF2CQsAg_HsaTwQXZ';
-const AUTH_REDIRECT_URL = 'https://superstardash.netlify.app/';
+const LOCAL_AUTH_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const AUTH_REDIRECT_URL = LOCAL_AUTH_HOSTS.has(window.location.hostname)
+  ? new URL(window.location.pathname, window.location.origin).href
+  : 'https://superstardash.netlify.app/';
 const SESSION_STORAGE_KEY = 'starDashAuthSession';
+const PENDING_OAUTH_LINK_KEY = 'starDashPendingOAuthLink';
 const COMMUNITY_SETUP_MESSAGE = 'Community features need setup: run the latest supabase-community.sql in your Supabase SQL Editor.';
 const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
@@ -701,6 +705,9 @@ const signedInProfile = document.getElementById('signedInProfile');
 const authForm = document.getElementById('authForm');
 const oauthSignInOptions = document.getElementById('oauthSignInOptions');
 const githubSignInButton = document.getElementById('githubSignInButton');
+const googleSignInButton = document.getElementById('googleSignInButton');
+const linkGithubButton = document.getElementById('linkGithubButton');
+const linkGoogleButton = document.getElementById('linkGoogleButton');
 const authModeButtons = document.getElementById('authModeButtons');
 const displayNameField = document.getElementById('displayNameField');
 const displayNameInput = document.getElementById('displayNameInput');
@@ -1281,11 +1288,16 @@ function renderProfile() {
 
   if (isSignedIn) {
     const user = authSession.user;
+    const linkedProviders = new Set((user.identities || []).map((identity) => identity.provider));
     const displayName = getDisplayName(user);
     profileDisplayName.textContent = displayName;
     profileEmail.textContent = user.email || '';
     profileNameInput.value = displayName;
     profileAvatarFallback.textContent = getPlayerInitials(displayName);
+    linkGithubButton.disabled = linkedProviders.has('github');
+    linkGithubButton.textContent = linkedProviders.has('github') ? 'GitHub linked' : 'Link GitHub';
+    linkGoogleButton.disabled = linkedProviders.has('google');
+    linkGoogleButton.textContent = linkedProviders.has('google') ? 'Google linked' : 'Link Google';
   }
 }
 
@@ -1532,7 +1544,47 @@ function startOAuthSignIn(provider) {
   window.location.assign(authorizeUrl);
 }
 
+async function startOAuthIdentityLink(provider, button) {
+  if (!authSession?.user?.id || !authSession.access_token) {
+    profileStatus.textContent = 'Your session has expired. Please sign in again before linking a provider.';
+    return;
+  }
+
+  button.disabled = true;
+  profileStatus.textContent = `Connecting ${provider === 'github' ? 'GitHub' : 'Google'}…`;
+  try {
+    const query = new URLSearchParams({
+      provider,
+      redirect_to: AUTH_REDIRECT_URL,
+      skip_http_redirect: 'true'
+    });
+    const response = await authRequest(`/user/identities/authorize?${query}`, {
+      method: 'GET',
+      accessToken: authSession.access_token
+    });
+    if (typeof response?.url !== 'string' || !response.url) {
+      throw new Error('Supabase did not return an authorization URL.');
+    }
+
+    sessionStorage.setItem(PENDING_OAUTH_LINK_KEY, JSON.stringify({
+      userId: authSession.user.id,
+      provider,
+      startedAt: Date.now()
+    }));
+    window.location.assign(response.url);
+  } catch (error) {
+    const providerName = provider === 'github' ? 'GitHub' : 'Google';
+    profileStatus.textContent = /linking.*disabled|disabled.*linking/i.test(error.message)
+      ? 'Enable manual identity linking in Supabase Auth settings, then try again.'
+      : `Unable to link ${providerName}: ${error.message}`;
+    button.disabled = false;
+  }
+}
+
 githubSignInButton.addEventListener('click', () => startOAuthSignIn('github'));
+googleSignInButton.addEventListener('click', () => startOAuthSignIn('google'));
+linkGithubButton.addEventListener('click', () => startOAuthIdentityLink('github', linkGithubButton));
+linkGoogleButton.addEventListener('click', () => startOAuthIdentityLink('google', linkGoogleButton));
 
 forgotPasswordButton.addEventListener('click', async () => {
   if (!emailInput.reportValidity()) return;
@@ -1864,31 +1916,84 @@ function handlePasswordRecoveryRedirect() {
   return true;
 }
 
+function getPendingOAuthLink() {
+  const storedLink = sessionStorage.getItem(PENDING_OAUTH_LINK_KEY);
+  if (!storedLink) return { pendingLink: null, invalid: false };
+
+  try {
+    const pendingLink = JSON.parse(storedLink);
+    const age = pendingLink && Number.isFinite(pendingLink.startedAt)
+      ? Date.now() - pendingLink.startedAt
+      : Number.NaN;
+    const isValid = pendingLink && typeof pendingLink === 'object' &&
+      ['github', 'google'].includes(pendingLink.provider) &&
+      typeof pendingLink.userId === 'string' &&
+      Number.isFinite(pendingLink.startedAt) &&
+      age >= 0 &&
+      age < 30 * 60 * 1000;
+    if (isValid) return { pendingLink, invalid: false };
+  } catch {
+    // Discard malformed state created before the OAuth redirect.
+  }
+
+  sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
+  return { pendingLink: null, invalid: true };
+}
+
 async function handleOAuthRedirect() {
   const params = new URLSearchParams(window.location.hash.slice(1));
   const accessToken = params.get('access_token');
   const oauthError = params.get('error_description') || params.get('error');
   if (!accessToken && !oauthError) return false;
 
+  const { pendingLink, invalid: invalidPendingLink } = getPendingOAuthLink();
   history.replaceState(null, document.title, `${location.pathname}${location.search}`);
   profileDialog.showModal();
+  if (invalidPendingLink) {
+    await restoreAuthSession();
+    profileStatus.textContent = 'This account-link request expired or was invalid. Please try linking the provider again.';
+    return true;
+  }
   if (oauthError || !accessToken) {
+    if (pendingLink) {
+      sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
+      await restoreAuthSession();
+    }
     profileStatus.textContent = oauthError || 'Unable to complete sign in.';
     return true;
   }
 
   const refreshToken = params.get('refresh_token');
   if (!refreshToken) {
+    if (pendingLink) {
+      sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
+      await restoreAuthSession();
+    }
     profileStatus.textContent = 'Sign in did not return a valid session. Please try again.';
     return true;
   }
 
-  profileStatus.textContent = 'Completing sign in…';
+  profileStatus.textContent = pendingLink ? 'Completing account link…' : 'Completing sign in…';
   try {
     const user = await authRequest('/user', {
       method: 'GET',
       accessToken
     });
+    if (pendingLink && user.id !== pendingLink.userId) {
+      sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
+      await restoreAuthSession();
+      profileStatus.textContent = 'The provider sign-in did not match the account you were linking. Your existing session was kept.';
+      return true;
+    }
+    const identityWasLinked = pendingLink &&
+      (user.identities || []).some((identity) => identity.provider === pendingLink.provider);
+    if (pendingLink && !identityWasLinked) {
+      sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
+      await restoreAuthSession();
+      profileStatus.textContent = 'The provider was not linked to your account. Please try again.';
+      return true;
+    }
+
     const expiresIn = Number(params.get('expires_in'));
     const validExpiresIn = Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : null;
     saveAuthSession({
@@ -1901,10 +2006,19 @@ async function handleOAuthRedirect() {
         : getJwtExpiration(accessToken),
       user
     });
+    if (pendingLink) sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
     publishBestScore(game.best);
-    profileStatus.textContent = 'Signed in successfully.';
+    profileStatus.textContent = pendingLink
+      ? `${pendingLink.provider === 'github' ? 'GitHub' : 'Google'} linked to your account.`
+      : 'Signed in successfully.';
   } catch (error) {
-    profileStatus.textContent = error.message || 'Unable to complete sign in.';
+    if (pendingLink) {
+      sessionStorage.removeItem(PENDING_OAUTH_LINK_KEY);
+      await restoreAuthSession();
+    }
+    profileStatus.textContent = error.message || (pendingLink
+      ? 'Unable to link this provider to your account.'
+      : 'Unable to complete sign in.');
   }
   return true;
 }
