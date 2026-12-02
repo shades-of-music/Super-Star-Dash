@@ -1006,3 +1006,18 @@ span{
 	button:active {
 	  transform: translateY(0);
 	}
+  
+  .chat-entry .delete-btn {
+  background: #ff4d4d;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 0.7rem;
+  cursor: pointer;
+  margin-left: 8px;
+}
+
+.chat-entry .delete-btn:hover {
+  background: #ff6b7d;
+}

@@ -2036,3 +2036,47 @@ if (!handlePasswordRecoveryRedirect()) {
     profileStatus.textContent = `Unable to complete sign in: ${error.message}`;
   });
 }
+// Close menu when clicking outside
+document.addEventListener('click', (event) => {
+  const menu = document.getElementById('menu');
+  const toggle = document.getElementById('menuToggleButton');
+  if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) {
+    setMenuOpen(false);
+  }
+});
+
+chatForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = chatMessageInput.value.trim();
+  if (!text) return;
+
+  // 1. Create the main list item wrapper
+  const li = document.createElement('li');
+  li.className = 'chat-entry chat-entry--own';
+
+  // 2. Create the chat bubble container
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-bubble';
+
+  // 3. Create the message paragraph
+  const msgP = document.createElement('p');
+  msgP.className = 'chat-message';
+  msgP.textContent = text;
+
+  // 4. Create the delete button
+  const deleteBtn = document.createElement('button');
+  deleteBtn.textContent = '❌ delete message';
+  deleteBtn.className = 'chat-report-button'; // or use your delete-btn class
+  deleteBtn.addEventListener('click', () => {
+    li.remove();
+  });
+
+  // 5. Put it all together and add it to the list
+  bubble.appendChild(msgP);
+  bubble.appendChild(deleteBtn);
+  li.appendChild(bubble);
+  chatMessagesList.appendChild(li);
+
+  // 6. Clear the input box
+  chatMessageInput.value = '';
+});
