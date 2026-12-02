@@ -61,8 +61,10 @@
 }
 
 	.game-shell {
-	  width: 80vw;
-	  max-width: 90%;
+	  /* Fit the screen's width AND height: the canvas is 700x520 (ratio 1.346),
+	     so the shell is never wider than the space left under the top bar allows. */
+	  width: min(94vw, 960px, max(300px, (100dvh - 250px) * 1.346));
+	  max-width: 94vw;
 	  background: var(--panel);
 	  border: 1px solid var(--panel-border);
 	  border-radius: 18px;
@@ -79,6 +81,7 @@
   height: 100dvh;
   background-color: #000;
   overflow: hidden;
+  padding-top: 0;
 }
 
 .game-area.fullscreen-fallback {
@@ -188,7 +191,7 @@
 	.footer {
 	  display: flex;
 	  flex-wrap: wrap;
-	  justify-content: space-between;
+	  justify-content: center;
 	  align-items: center;
 	  gap: 12px;
 	  padding: 14px 18px;
@@ -225,6 +228,7 @@
 }
 
 	.help {
+	  flex: 1 1 100%;
 	  color: var(--muted);
 	  font-size: clamp(0.9rem, 1.1vw, 1rem);
 	  line-height: 1.5;
@@ -650,7 +654,7 @@ span{
 
 .community-dialog {
   width: calc(100vw - 32px);
-  max-width: none;
+  max-width: 720px;
   max-height: min(85vh, 760px);
   overflow-y: auto;
 }
@@ -892,24 +896,41 @@ span{
     gap: 4px;
   }
   .badge {
-    padding: 5px 7px;
-    font-size: clamp(1rem, 3vw, 1.1rem);
+    padding: 4px 8px;
+    font-size: 0.8rem;
     white-space: nowrap;
   }
+  /* Keep the game below the fixed top bar (it is two rows on phones) */
+  .game-area {
+    padding-top: 56px;
+  }
+  /* Footer: [?] [Fullscreen] [Community] on one row, [Start] [–] on the next */
   .footer {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
     width: 100%;
   }
-  .footer > .help,
-  .footer > #restartBtn,
-  .footer > #footerToggleButton {
-    grid-column: 1 / -1;
+  .footer > .help {
+    flex: 1 1 100%;
   }
   .footer > button {
-    width: 100%;
+    flex: 1 1 30%;
     min-width: 0;
     margin: 0;
+    padding: 10px 8px;
+  }
+  .footer > #restartBtn {
+    flex: 1 1 60%;
+    padding: 12px;
+  }
+  .footer > .help-icon,
+  .footer > #footerToggleButton {
+    flex: 0 0 44px;
+    min-height: 44px;
+    padding: 0;
   }
   .footer.footer-collapsed {
     display: flex;
@@ -925,6 +946,57 @@ span{
   }
   .game-shell{
 	  margin: 10px;
+  }
+}
+
+/* Computers with a mouse use the keyboard, so hide the big touch buttons */
+@media (hover: hover) and (pointer: fine) {
+  .mobile-btns {
+    display: none;
+  }
+}
+
+/* Phones turned sideways: very little height, so put the ◀ ▶ buttons
+   at the bottom corners beside the game instead of underneath it */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game-shell {
+    width: min(70vw, max(260px, (100dvh - 120px) * 1.346));
+  }
+  .mobile-btns {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 12px;
+    max-width: none;
+    padding: 0 12px;
+    z-index: 900;
+    pointer-events: none;
+  }
+  .mobile-btns .button {
+    pointer-events: auto;
+    width: 72px;
+    height: 72px;
+  }
+  /* Title and scores on one row to save height */
+  .topbar,
+  .topbar.scrolled {
+    flex-wrap: nowrap;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .stats {
+    flex: 0 1 auto;
+  }
+  .game-area {
+    padding-top: 0;
+  }
+}
+
+/* Very small phones (iPhone SE and similar) */
+@media (max-width: 380px) {
+  .footer > .fullscreen-button {
+    font-size: 0.75rem;
+    letter-spacing: 0;
   }
 }
 	button:hover {
