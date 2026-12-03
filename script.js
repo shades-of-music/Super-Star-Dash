@@ -2109,3 +2109,18 @@ if (!handlePasswordRecoveryRedirect()) {
     profileStatus.textContent = `Unable to complete sign in: ${error.message}`;
   });
 }
+// Close menu when clicking outside
+document.addEventListener('click', (event) => {
+  const menu = document.getElementById('menu');
+  const toggle = document.getElementById('menuToggleButton');
+  if (!menu.hidden && !menu.contains(event.target) && !toggle.contains(event.target)) {
+    setMenuOpen(false);
+  }
+});
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.textContent = '❌ delete message';
+  deleteBtn.className = 'chat-report-button'; // or use your delete-btn class
+  deleteBtn.addEventListener('click', () => {
+    li.remove();
+  });

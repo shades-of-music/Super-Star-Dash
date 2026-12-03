@@ -61,14 +61,26 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  new.best_score := greatest(old.best_score, new.best_score);
+  -- The server owns updated_at so it can't be backdated to win leaderboard ties.
+  if tg_op = 'INSERT' then
+    new.updated_at := now();
+    return new;
+  end if;
+
+  if new.best_score > old.best_score then
+    new.updated_at := now();
+  else
+    -- Not a new best: keep the old score and the time it was first reached.
+    new.best_score := old.best_score;
+    new.updated_at := old.updated_at;
+  end if;
   return new;
 end;
 $$;
 
 drop trigger if exists keep_highest_player_score on public.player_scores;
 create trigger keep_highest_player_score
-  before update on public.player_scores
+  before insert or update on public.player_scores
   for each row execute function public.keep_highest_player_score();
 revoke all on function public.keep_highest_player_score() from public, anon, authenticated;
 
@@ -139,7 +151,7 @@ alter table public.chat_messages
   check (
     char_length(message) <= 300
     and (
-      (btrim(message) <> '' and char_length(message) >= 1)
+      btrim(message) <> ''
       or (image_path is not null and btrim(message) = '')
     )
     and (
@@ -198,9 +210,48 @@ begin
     where user_id = new.user_id
       and display_name is distinct from new.display_name;
 
+  update public.player_scores
+    set display_name = new.display_name
+    where user_id = new.user_id
+      and display_name is distinct from new.display_name;
+
   return new;
 end;
 $$;
+
+-- Use the player's profile name for new chat messages and scores,
+-- so nobody can post under someone else's name.
+create or replace function public.use_profile_display_name()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  profile_name text;
+begin
+  select display_name into profile_name
+    from public.player_profiles
+    where user_id = new.user_id;
+
+  if profile_name is not null then
+    new.display_name := profile_name;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists use_profile_display_name on public.chat_messages;
+create trigger use_profile_display_name
+  before insert on public.chat_messages
+  for each row execute function public.use_profile_display_name();
+
+drop trigger if exists use_profile_display_name on public.player_scores;
+create trigger use_profile_display_name
+  before insert or update on public.player_scores
+  for each row execute function public.use_profile_display_name();
+revoke all on function public.use_profile_display_name() from public, anon, authenticated;
 
 drop trigger if exists sync_chat_message_display_names on public.player_profiles;
 create trigger sync_chat_message_display_names
