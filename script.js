@@ -1329,7 +1329,7 @@ function setAuthMode(mode) {
   signInModeButton.setAttribute('aria-pressed', String(!creatingAccount));
   createModeButton.setAttribute('aria-pressed', String(creatingAccount));
   profileStatus.textContent = creatingAccount
-    ? 'Create an account to save your profile. You will then get a confirmation email from Supabase.com.'
+    ? 'Create an account to save your profile. You will then get a confirmation email to verify your account.'
     : 'Sign in to view your profile.';
 }
 
