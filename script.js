@@ -1400,6 +1400,17 @@ async function loadDirectMessages() {
         minute: '2-digit'
       });
       item.append(bubble, timestamp);
+      if (message.sender_id === userId) {
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'chat-delete-button';
+        deleteButton.type = 'button';
+        deleteButton.dataset.deleteId = message.id;
+        deleteButton.dataset.deleteType = 'direct-message';
+        deleteButton.textContent = '×';
+        deleteButton.setAttribute('aria-label', 'Delete your direct message');
+        deleteButton.title = 'Delete direct message';
+        item.append(deleteButton);
+      }
       directMessageList.append(item);
     });
     directMessageList.scrollTop = directMessageList.scrollHeight;
@@ -1907,6 +1918,15 @@ directMessageConversations.addEventListener('click', (event) => {
   loadDirectMessages();
 });
 
+directMessageList.addEventListener('click', (event) => {
+  const deleteButton = event.target.closest('button[data-delete-id]');
+  if (!deleteButton || !authSession?.user) return;
+  pendingChatDeleteButton = deleteButton;
+  chatDeleteConfirm.hidden = false;
+  chatDeleteConfirmButton.disabled = false;
+  chatDeleteConfirmButton.focus();
+});
+
 directMessageForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!authSession?.user || !selectedDirectMessageUserId) {
@@ -2080,18 +2100,26 @@ chatDeleteConfirmButton.addEventListener('click', async () => {
   chatDeleteConfirmButton.disabled = true;
   deleteButton.disabled = true;
   try {
+    const isDirectMessage = deleteButton.dataset.deleteType === 'direct-message';
+    const table = isDirectMessage ? 'direct_messages' : 'chat_messages';
+    const ownerColumn = isDirectMessage ? 'sender_id' : 'user_id';
     await dataRequest(
-      'chat_messages',
-      `id=eq.${encodeURIComponent(deleteButton.dataset.deleteId)}&user_id=eq.${encodeURIComponent(authSession.user.id)}`,
+      table,
+      `id=eq.${encodeURIComponent(deleteButton.dataset.deleteId)}&${ownerColumn}=eq.${encodeURIComponent(authSession.user.id)}`,
       {
         method: 'DELETE',
         prefer: 'return=minimal'
       }
     );
-    deleteButton.closest('.chat-entry')?.remove();
+    deleteButton.closest('.chat-entry, .direct-message-entry')?.remove();
     communityStatus.textContent = 'Message deleted.';
     pendingChatDeleteButton = null;
     chatDeleteConfirm.hidden = true;
+    if (isDirectMessage) {
+      directMessageLoadId += 1;
+      await loadDirectMessages();
+      return;
+    }
     const imagePath = deleteButton.dataset.imagePath;
     if (imagePath) {
       try {

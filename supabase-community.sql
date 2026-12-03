@@ -367,6 +367,11 @@ create policy "Players can send direct messages"
   on public.direct_messages for insert to authenticated
   with check (auth.uid() = sender_id and sender_id <> recipient_id);
 
+drop policy if exists "Players can delete their own direct messages" on public.direct_messages;
+create policy "Players can delete their own direct messages"
+  on public.direct_messages for delete to authenticated
+  using (auth.uid() = sender_id);
+
 create or replace function public.enforce_direct_message_rate_limit()
 returns trigger
 language plpgsql
@@ -405,4 +410,4 @@ grant select on public.chat_messages to anon, authenticated;
 grant insert, delete on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;
 revoke all on public.direct_messages from anon, authenticated;
-grant select, insert on public.direct_messages to authenticated;
+grant select, insert, delete on public.direct_messages to authenticated;
