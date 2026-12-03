@@ -742,6 +742,9 @@ const signOutButton = document.getElementById('signOutButton');
 const communityDialog = document.getElementById('communityDialog');
 const communityButton = document.getElementById('communityButton');
 const communityStatus = document.getElementById('communityStatus');
+const chatDeleteConfirm = document.getElementById('chatDeleteConfirm');
+const chatDeleteCancelButton = document.getElementById('chatDeleteCancelButton');
+const chatDeleteConfirmButton = document.getElementById('chatDeleteConfirmButton');
 const leaderboardList = document.getElementById('leaderboardList');
 const chatMessages = document.getElementById('chatMessages');
 const chatForm = document.getElementById('chatForm');
@@ -767,6 +770,7 @@ let chatRefreshTimer = null;
 let presenceRefreshTimer = null;
 let presenceUpdatePending = false;
 let passwordRecoverySession = null;
+let pendingChatDeleteButton = null;
 
 class AuthRequestError extends Error {
   constructor(message, status) {
@@ -1209,7 +1213,17 @@ async function loadChatMessages({ forceBottom = false } = {}) {
         bubble.append(message);
       }
       item.append(bubble);
-      if (authSession?.user && !isOwnMessage) {
+      if (isOwnMessage) {
+        const deleteButton = document.createElement('button');
+        deleteButton.className = 'chat-delete-button';
+        deleteButton.type = 'button';
+        deleteButton.dataset.deleteId = row.id;
+        deleteButton.dataset.imagePath = row.image_path || '';
+        deleteButton.textContent = '×';
+        deleteButton.setAttribute('aria-label', 'Delete your message');
+        deleteButton.title = 'Delete message';
+        item.append(deleteButton);
+      } else if (authSession?.user) {
         const report = document.createElement('button');
         report.className = 'chat-report-button';
         report.type = 'button';
@@ -1708,6 +1722,8 @@ document.getElementById('closeCommunityButton').addEventListener('click', () => 
 communityDialog.addEventListener('close', () => {
   if (chatRefreshTimer) clearInterval(chatRefreshTimer);
   chatRefreshTimer = null;
+  pendingChatDeleteButton = null;
+  chatDeleteConfirm.hidden = true;
 });
 
 leaderboardTab.addEventListener('click', () => selectCommunityTab('leaderboard'));
@@ -1795,6 +1811,16 @@ chatMessages.addEventListener('click', async (event) => {
     return;
   }
 
+  const deleteButton = event.target.closest('button[data-delete-id]');
+  if (deleteButton) {
+    if (!authSession?.user) return;
+    pendingChatDeleteButton = deleteButton;
+    chatDeleteConfirm.hidden = false;
+    chatDeleteConfirmButton.disabled = false;
+    chatDeleteConfirmButton.focus();
+    return;
+  }
+
   const button = event.target.closest('button[data-report-id]');
   if (!button || !authSession?.user) return;
   button.disabled = true;
@@ -1821,6 +1847,53 @@ chatMessages.addEventListener('click', async (event) => {
     }
     communityStatus.textContent = `Unable to report message: ${communityErrorMessage(error)}`;
     button.disabled = false;
+  }
+});
+
+chatDeleteCancelButton.addEventListener('click', () => {
+  const deleteButton = pendingChatDeleteButton;
+  pendingChatDeleteButton = null;
+  chatDeleteConfirm.hidden = true;
+  deleteButton?.focus();
+});
+
+chatDeleteConfirmButton.addEventListener('click', async () => {
+  const deleteButton = pendingChatDeleteButton;
+  if (!deleteButton || !authSession?.user) {
+    pendingChatDeleteButton = null;
+    chatDeleteConfirm.hidden = true;
+    return;
+  }
+
+  chatDeleteConfirmButton.disabled = true;
+  deleteButton.disabled = true;
+  try {
+    await dataRequest(
+      'chat_messages',
+      `id=eq.${encodeURIComponent(deleteButton.dataset.deleteId)}&user_id=eq.${encodeURIComponent(authSession.user.id)}`,
+      {
+        method: 'DELETE',
+        prefer: 'return=minimal'
+      }
+    );
+    deleteButton.closest('.chat-entry')?.remove();
+    communityStatus.textContent = 'Message deleted.';
+    pendingChatDeleteButton = null;
+    chatDeleteConfirm.hidden = true;
+    const imagePath = deleteButton.dataset.imagePath;
+    if (imagePath) {
+      try {
+        await storageRequest(`object/${CHAT_IMAGES_BUCKET}/${encodeStoragePath(imagePath)}`, {
+          method: 'DELETE'
+        });
+      } catch (imageError) {
+        console.warn('Message deleted, but its image could not be removed:', imageError);
+      }
+    }
+  } catch (error) {
+    communityStatus.textContent = `Unable to delete message: ${communityErrorMessage(error)}`;
+    deleteButton.disabled = false;
+    chatDeleteConfirmButton.disabled = false;
   }
 });
 

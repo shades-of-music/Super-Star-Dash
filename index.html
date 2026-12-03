@@ -202,6 +202,13 @@
       <button id="chatTab" class="auth-mode-button" type="button" aria-pressed="false">Public chat</button>
     </div>
     <p id="communityStatus" class="profile-status" role="status" aria-live="polite"></p>
+    <div id="chatDeleteConfirm" class="chat-delete-confirm" role="alertdialog" aria-label="Confirm message deletion" hidden>
+      <span class="chat-delete-confirm-message">Delete this message?</span>
+      <div class="chat-delete-confirm-actions">
+        <button id="chatDeleteCancelButton" class="chat-confirm-cancel" type="button">Cancel</button>
+        <button id="chatDeleteConfirmButton" class="chat-confirm-delete" type="button">Delete</button>
+      </div>
+    </div>
     <section id="leaderboardPanel" class="community-panel">
       <ol id="leaderboardList" class="leaderboard-list"></ol>
     </section>

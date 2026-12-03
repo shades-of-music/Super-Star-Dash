@@ -171,6 +171,11 @@ create policy "Signed-in players can post messages"
     )
   );
 
+drop policy if exists "Players can delete their own messages" on public.chat_messages;
+create policy "Players can delete their own messages"
+  on public.chat_messages for delete to authenticated
+  using (auth.uid() = user_id);
+
 drop policy if exists "Players can update their own chat display names" on public.chat_messages;
 drop trigger if exists prevent_chat_message_edits on public.chat_messages;
 drop function if exists public.prevent_chat_message_edits();
@@ -230,6 +235,14 @@ create policy "Players can upload their own chat images"
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
+drop policy if exists "Players can delete their own chat images" on storage.objects;
+create policy "Players can delete their own chat images"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'chat-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
 create or replace function public.enforce_chat_rate_limit()
 returns trigger
 language plpgsql
@@ -282,5 +295,5 @@ grant select on public.player_scores to anon, authenticated;
 grant insert, update on public.player_scores to authenticated;
 grant select, insert, update on public.player_profiles to authenticated;
 grant select on public.chat_messages to anon, authenticated;
-grant insert on public.chat_messages to authenticated;
+grant insert, delete on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;

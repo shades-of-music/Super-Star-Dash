@@ -822,6 +822,74 @@ span{
   font-size: .9rem;
 }
 
+.chat-delete-button {
+  align-self: flex-end;
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.45);
+  font-size: 1.1rem;
+  line-height: 24px;
+  opacity: 0.55;
+  transition: opacity 120ms ease, color 120ms ease;
+}
+
+.chat-delete-button:hover,
+.chat-delete-button:focus-visible {
+  background: transparent;
+  color: #ff8b86;
+  opacity: 1;
+}
+
+.chat-delete-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(243, 71, 65, 0.42);
+  border-radius: 8px;
+  background: rgba(243, 71, 65, 0.08);
+  color: #FFFFFF;
+  font-size: 0.85rem;
+}
+
+.chat-delete-confirm[hidden] {
+  display: none;
+}
+
+.chat-delete-confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.chat-confirm-cancel,
+.chat-confirm-delete {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 0.8rem;
+}
+
+.chat-confirm-cancel {
+  background: transparent;
+  border: 1px solid var(--panel-border);
+  box-shadow: none;
+  color: #FFFFFF;
+}
+
+.chat-confirm-delete {
+  background: #c83d38;
+  color: #FFFFFF;
+}
+
+.chat-delete-confirm-message{
+  color:#FFFFFF;
+}
+
 .chat-form textarea {
   width: 100%;
   padding: 10px 12px;
