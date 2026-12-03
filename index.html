@@ -191,6 +191,7 @@
         <p>Top score: <strong id="playerProfileTopScore">0</strong></p>
       </div>
     </div>
+    <button id="playerProfileMessageButton" class="auth-submit-button" type="button" hidden>Send direct message</button>
   </dialog>
   <dialog id="communityDialog" class="profile-dialog community-dialog" aria-labelledby="communityTitle">
     <div class="profile-dialog-header">
@@ -200,6 +201,7 @@
     <div class="community-tabs" aria-label="Player features">
       <button id="leaderboardTab" class="auth-mode-button active" type="button" aria-pressed="true">Leaderboard</button>
       <button id="chatTab" class="auth-mode-button" type="button" aria-pressed="false">Public chat</button>
+      <button id="directMessagesTab" class="auth-mode-button" type="button" aria-pressed="false">Messages</button>
     </div>
     <p id="communityStatus" class="profile-status" role="status" aria-live="polite"></p>
     <div id="chatDeleteConfirm" class="chat-delete-confirm" role="alertdialog" aria-label="Confirm message deletion" hidden>
@@ -225,6 +227,23 @@
         <button id="chatSendButton" class="auth-submit-button" type="submit">Send message</button>
       </form>
       <p class="profile-note">Chat and uploaded images are public. Be kind; messages can be reported.</p>
+    </section>
+    <section id="directMessagesPanel" class="community-panel" hidden>
+      <button id="directMessageLoginButton" class="auth-submit-button" type="button">Log in to send messages</button>
+      <div id="directMessageContent" hidden>
+        <h3 class="direct-message-heading">Conversations</h3>
+        <ol id="directMessageConversations" class="direct-message-conversations" aria-label="Direct message conversations"></ol>
+        <section id="directMessageThread" class="direct-message-thread" aria-label="Direct message conversation" hidden>
+          <h3 id="directMessageRecipient" class="direct-message-heading"></h3>
+          <ol id="directMessageList" class="direct-message-list" aria-live="polite"></ol>
+          <form id="directMessageForm" class="chat-form">
+            <label class="profile-field" for="directMessageInput">Message (up to 1000 characters)</label>
+            <textarea id="directMessageInput" name="message" maxlength="1000" rows="2" required></textarea>
+            <button id="directMessageSendButton" class="auth-submit-button" type="submit">Send message</button>
+          </form>
+        </section>
+      </div>
+      <p class="profile-note">Direct messages are private to the two players in the conversation.</p>
     </section>
   </dialog>
 	<script src="script.js"></script>

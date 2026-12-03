@@ -667,6 +667,10 @@ span{
 
 .community-tabs button {
   flex: 1;
+  min-width: 0;
+  padding: 8px 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0;
 }
 
 .community-panel[hidden] {
@@ -924,6 +928,96 @@ span{
 .chat-form textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.direct-message-heading {
+  margin: 12px 0 8px;
+  color: var(--accent);
+  font-size: 0.95rem;
+  text-align: left;
+}
+
+.direct-message-conversations,
+.direct-message-list {
+  display: grid;
+  gap: 8px;
+  max-height: 30vh;
+  overflow-y: auto;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.direct-message-conversation {
+  display: grid;
+  width: 100%;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(137, 167, 255, 0.25);
+  background: rgba(11, 16, 32, 0.72);
+  color: var(--text);
+  box-shadow: none;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.direct-message-conversation[aria-current="true"] {
+  border-color: var(--accent);
+}
+
+.direct-message-conversation span {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.direct-message-thread {
+  border-top: 1px solid rgba(137, 167, 255, 0.25);
+  padding-top: 8px;
+}
+
+.direct-message-list {
+  max-height: 38vh;
+}
+
+.direct-message-entry {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  max-width: min(86%, 34rem);
+}
+
+.direct-message-entry--own {
+  justify-self: end;
+  justify-items: end;
+}
+
+.direct-message-bubble {
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(137, 167, 255, 0.35);
+  border-radius: 16px 16px 16px 5px;
+  background: #263757;
+  color: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.direct-message-entry--own .direct-message-bubble {
+  border-color: #54b3ff;
+  border-radius: 16px 16px 5px 16px;
+  background: linear-gradient(140deg, #2196f3, #126ce5);
+}
+
+.direct-message-entry time {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.65rem;
 }
 
 .change .bar1 { transform: translate(0, 8px) rotate(-45deg); }

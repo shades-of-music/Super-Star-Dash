@@ -694,6 +694,7 @@ const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
 const CHAT_IMAGES_BUCKET = 'chat-images';
 const MAX_CHAT_IMAGE_SIZE = 2 * 1024 * 1024;
 const CHAT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_DIRECT_MESSAGE_LENGTH = 1000;
 const ACTIVE_PRESENCE_WINDOW_MS = 5 * 60 * 1000;
 const profileDialog = document.getElementById('profileDialog');
 const playerProfileDialog = document.getElementById('playerProfileDialog');
@@ -764,6 +765,18 @@ const playerProfilePresence = document.getElementById('playerProfilePresence');
 const playerProfileCountry = document.getElementById('playerProfileCountry');
 const playerProfileTopScore = document.getElementById('playerProfileTopScore');
 const playerProfileStatus = document.getElementById('playerProfileStatus');
+const playerProfileMessageButton = document.getElementById('playerProfileMessageButton');
+const directMessagesTab = document.getElementById('directMessagesTab');
+const directMessagesPanel = document.getElementById('directMessagesPanel');
+const directMessageLoginButton = document.getElementById('directMessageLoginButton');
+const directMessageContent = document.getElementById('directMessageContent');
+const directMessageConversations = document.getElementById('directMessageConversations');
+const directMessageThread = document.getElementById('directMessageThread');
+const directMessageRecipient = document.getElementById('directMessageRecipient');
+const directMessageList = document.getElementById('directMessageList');
+const directMessageForm = document.getElementById('directMessageForm');
+const directMessageInput = document.getElementById('directMessageInput');
+const directMessageSendButton = document.getElementById('directMessageSendButton');
 let authMode = 'sign-in';
 let authSession = null;
 let chatRefreshTimer = null;
@@ -771,6 +784,9 @@ let presenceRefreshTimer = null;
 let presenceUpdatePending = false;
 let passwordRecoverySession = null;
 let pendingChatDeleteButton = null;
+let selectedDirectMessageUserId = null;
+let selectedDirectMessageName = '';
+let directMessageLoadId = 0;
 
 class AuthRequestError extends Error {
   constructor(message, status) {
@@ -868,8 +884,8 @@ function communityErrorMessage(error) {
   const message = error.message || 'Community request failed.';
   const missingTable = /could not find the table|schema cache|relation .* does not exist/i.test(message);
   const missingBucket = /bucket not found/i.test(message);
-  const missingChatPermission = /permission denied for table chat_messages/i.test(message);
-  return missingTable || missingBucket || missingChatPermission
+  const missingMessagePermission = /permission denied for table (?:chat_messages|direct_messages)/i.test(message);
+  return missingTable || missingBucket || missingMessagePermission
     ? `${COMMUNITY_SETUP_MESSAGE} ${message}`
     : message;
 }
@@ -1024,6 +1040,8 @@ async function openPlayerProfile(userId) {
   playerProfilePresence.textContent = '';
   playerProfileCountry.textContent = 'Not set';
   playerProfileTopScore.textContent = '0';
+  playerProfileMessageButton.hidden = true;
+  playerProfileMessageButton.dataset.playerId = userId;
   try {
     const encodedUserId = encodeURIComponent(userId);
     const [profiles, scores] = await Promise.all([
@@ -1042,6 +1060,7 @@ async function openPlayerProfile(userId) {
     playerProfilePresence.textContent = playerPresenceText(profile?.last_seen_at);
     playerProfileCountry.textContent = profile?.country || 'Not set';
     playerProfileTopScore.textContent = String(score?.best_score || 0);
+    playerProfileMessageButton.hidden = userId === authSession.user.id;
     await loadProfileAvatar(
       playerProfileAvatar,
       playerProfileAvatarFallback,
@@ -1114,6 +1133,22 @@ function updateChatAccess() {
   const signedIn = Boolean(authSession?.user);
   communityLoginButton.hidden = signedIn;
   chatForm.hidden = !signedIn;
+  updateDirectMessageAccess();
+}
+
+function updateDirectMessageAccess() {
+  const signedIn = Boolean(authSession?.user);
+  directMessageLoginButton.hidden = signedIn;
+  directMessageContent.hidden = !signedIn;
+  if (!signedIn) {
+    directMessageLoadId += 1;
+    selectedDirectMessageUserId = null;
+    selectedDirectMessageName = '';
+    directMessageConversations.replaceChildren();
+    directMessageList.replaceChildren();
+    directMessageThread.hidden = true;
+    directMessageRecipient.textContent = '';
+  }
 }
 
 function getChatUserHue(userId) {
@@ -1247,18 +1282,141 @@ async function loadChatMessages({ forceBottom = false } = {}) {
 
 function selectCommunityTab(tab) {
   const showingChat = tab === 'chat';
-  leaderboardPanel.hidden = showingChat;
+  const showingDirectMessages = tab === 'messages';
+  leaderboardPanel.hidden = showingChat || showingDirectMessages;
   chatPanel.hidden = !showingChat;
-  leaderboardTab.classList.toggle('active', !showingChat);
+  directMessagesPanel.hidden = !showingDirectMessages;
+  leaderboardTab.classList.toggle('active', !showingChat && !showingDirectMessages);
   chatTab.classList.toggle('active', showingChat);
-  leaderboardTab.setAttribute('aria-pressed', String(!showingChat));
+  directMessagesTab.classList.toggle('active', showingDirectMessages);
+  leaderboardTab.setAttribute('aria-pressed', String(!showingChat && !showingDirectMessages));
   chatTab.setAttribute('aria-pressed', String(showingChat));
+  directMessagesTab.setAttribute('aria-pressed', String(showingDirectMessages));
   if (showingChat) {
     updateChatAccess();
     loadChatMessages({ forceBottom: true });
+  } else if (showingDirectMessages) {
+    updateDirectMessageAccess();
+    communityStatus.textContent = '';
+    if (authSession?.user) loadDirectMessages();
   } else {
     loadLeaderboard();
   }
+}
+
+async function loadDirectMessages() {
+  if (!authSession?.user) return;
+  const loadId = ++directMessageLoadId;
+  const userId = authSession.user.id;
+  try {
+    const messages = await dataRequest(
+      'direct_messages',
+      `select=id,sender_id,recipient_id,message,created_at&or=(sender_id.eq.${encodeURIComponent(userId)},recipient_id.eq.${encodeURIComponent(userId)})&order=created_at.desc&limit=200`
+    );
+    if (loadId !== directMessageLoadId || authSession?.user?.id !== userId) return;
+    const peers = new Map();
+    messages.forEach((message) => {
+      const peerId = message.sender_id === userId ? message.recipient_id : message.sender_id;
+      if (!peers.has(peerId)) peers.set(peerId, message);
+    });
+
+    const peerIds = Array.from(peers.keys());
+    const profiles = peerIds.length
+      ? await dataRequest(
+        'player_profiles',
+        `user_id=in.(${peerIds.map(encodeURIComponent).join(',')})&select=user_id,display_name`
+      )
+      : [];
+    if (loadId !== directMessageLoadId || authSession?.user?.id !== userId) return;
+    const names = new Map(profiles.map((profile) => [profile.user_id, profile.display_name]));
+    if (selectedDirectMessageUserId && !peers.has(selectedDirectMessageUserId)) {
+      peers.set(selectedDirectMessageUserId, null);
+      names.set(selectedDirectMessageUserId, selectedDirectMessageName || 'Player');
+    }
+
+    directMessageConversations.replaceChildren();
+    const sortedPeers = Array.from(peers.entries()).sort(([, first], [, second]) => {
+      if (!first) return 1;
+      if (!second) return -1;
+      return Date.parse(second.created_at) - Date.parse(first.created_at);
+    });
+    if (!sortedPeers.length) {
+      const empty = document.createElement('li');
+      empty.className = 'profile-note';
+      empty.textContent = 'No direct messages yet. Open a player profile to start a conversation.';
+      directMessageConversations.append(empty);
+    }
+    sortedPeers.forEach(([peerId, latestMessage]) => {
+      const name = names.get(peerId) ||
+        (peerId === selectedDirectMessageUserId ? selectedDirectMessageName : '') ||
+        'Player';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'direct-message-conversation';
+      button.dataset.playerId = peerId;
+      button.setAttribute('aria-current', String(peerId === selectedDirectMessageUserId));
+      const title = document.createElement('strong');
+      title.textContent = name;
+      const preview = document.createElement('span');
+      preview.textContent = latestMessage
+        ? `${latestMessage.sender_id === userId ? 'You: ' : ''}${latestMessage.message}`
+        : 'Start a conversation';
+      button.append(title, preview);
+      const item = document.createElement('li');
+      item.append(button);
+      directMessageConversations.append(item);
+    });
+
+    if (!selectedDirectMessageUserId) {
+      directMessageThread.hidden = true;
+      return;
+    }
+    selectedDirectMessageName = names.get(selectedDirectMessageUserId) || selectedDirectMessageName || 'Player';
+    directMessageRecipient.textContent = selectedDirectMessageName;
+    directMessageThread.hidden = false;
+    const peerId = selectedDirectMessageUserId;
+    const thread = await dataRequest(
+      'direct_messages',
+      `select=id,sender_id,recipient_id,message,created_at&or=(and(sender_id.eq.${encodeURIComponent(userId)},recipient_id.eq.${encodeURIComponent(peerId)}),and(sender_id.eq.${encodeURIComponent(peerId)},recipient_id.eq.${encodeURIComponent(userId)}))&order=created_at.desc&limit=200`
+    );
+    if (loadId !== directMessageLoadId || authSession?.user?.id !== userId) return;
+    directMessageList.replaceChildren();
+    if (!thread.length) {
+      const empty = document.createElement('li');
+      empty.className = 'profile-note';
+      empty.textContent = 'Start your conversation with a message.';
+      directMessageList.append(empty);
+    }
+    thread.reverse().forEach((message) => {
+      const item = document.createElement('li');
+      item.className = `direct-message-entry ${message.sender_id === userId ? 'direct-message-entry--own' : ''}`;
+      const bubble = document.createElement('p');
+      bubble.className = 'direct-message-bubble';
+      bubble.textContent = message.message;
+      const timestamp = document.createElement('time');
+      timestamp.dateTime = message.created_at;
+      timestamp.textContent = new Date(message.created_at).toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+      item.append(bubble, timestamp);
+      directMessageList.append(item);
+    });
+    directMessageList.scrollTop = directMessageList.scrollHeight;
+  } catch (error) {
+    if (loadId === directMessageLoadId && authSession?.user?.id === userId) {
+      communityStatus.textContent = communityErrorMessage(error);
+    }
+  }
+}
+
+function openDirectMessage(userId, displayName) {
+  if (!authSession?.user || userId === authSession.user.id) return;
+  selectedDirectMessageUserId = userId;
+  selectedDirectMessageName = displayName || 'Player';
+  playerProfileDialog.close();
+  if (!communityDialog.open) communityDialog.showModal();
+  selectCommunityTab('messages');
 }
 
 function saveAuthSession(session) {
@@ -1711,7 +1869,9 @@ communityButton.addEventListener('click', () => {
   selectCommunityTab('leaderboard');
   if (chatRefreshTimer) clearInterval(chatRefreshTimer);
   chatRefreshTimer = setInterval(() => {
-    if (communityDialog.open && !chatPanel.hidden) loadChatMessages();
+    if (!communityDialog.open) return;
+    if (!chatPanel.hidden) loadChatMessages();
+    else if (!directMessagesPanel.hidden && authSession?.user) loadDirectMessages();
   }, 5000);
 });
 
@@ -1728,6 +1888,58 @@ communityDialog.addEventListener('close', () => {
 
 leaderboardTab.addEventListener('click', () => selectCommunityTab('leaderboard'));
 chatTab.addEventListener('click', () => selectCommunityTab('chat'));
+directMessagesTab.addEventListener('click', () => selectCommunityTab('messages'));
+
+playerProfileMessageButton.addEventListener('click', () => {
+  openDirectMessage(playerProfileMessageButton.dataset.playerId, playerProfileName.textContent);
+});
+
+directMessageLoginButton.addEventListener('click', () => {
+  communityDialog.close();
+  profileDialog.showModal();
+});
+
+directMessageConversations.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-player-id]');
+  if (!button) return;
+  selectedDirectMessageUserId = button.dataset.playerId;
+  selectedDirectMessageName = button.querySelector('strong')?.textContent || 'Player';
+  loadDirectMessages();
+});
+
+directMessageForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!authSession?.user || !selectedDirectMessageUserId) {
+    communityStatus.textContent = 'Choose a player to message.';
+    return;
+  }
+  const message = directMessageInput.value.trim();
+  if (!message || message.length > MAX_DIRECT_MESSAGE_LENGTH) {
+    communityStatus.textContent = 'Write a message up to 1000 characters.';
+    return;
+  }
+
+  directMessageSendButton.disabled = true;
+  communityStatus.textContent = 'Sending direct message…';
+  try {
+    await dataRequest('direct_messages', '', {
+      method: 'POST',
+      prefer: 'return=minimal',
+      body: {
+        sender_id: authSession.user.id,
+        recipient_id: selectedDirectMessageUserId,
+        message
+      }
+    });
+    directMessageForm.reset();
+    communityStatus.textContent = 'Direct message sent.';
+    await loadDirectMessages();
+  } catch (error) {
+    communityStatus.textContent = communityErrorMessage(error);
+  } finally {
+    directMessageSendButton.disabled = false;
+  }
+});
 
 leaderboardList.addEventListener('click', (event) => {
   const button = event.target.closest('button[data-player-id]');

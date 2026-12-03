@@ -341,6 +341,62 @@ create policy "Players can report other players' messages"
     and reporter_id <> (select user_id from public.chat_messages where id = message_id)
   );
 
+create table if not exists public.direct_messages (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references auth.users (id) on delete cascade,
+  recipient_id uuid not null references auth.users (id) on delete cascade,
+  message text not null check (char_length(message) between 1 and 1000 and btrim(message) <> ''),
+  created_at timestamptz not null default now(),
+  check (sender_id <> recipient_id)
+);
+
+create index if not exists direct_messages_sender_created_idx
+  on public.direct_messages (sender_id, created_at desc);
+create index if not exists direct_messages_recipient_created_idx
+  on public.direct_messages (recipient_id, created_at desc);
+
+alter table public.direct_messages enable row level security;
+
+drop policy if exists "Players can read their direct messages" on public.direct_messages;
+create policy "Players can read their direct messages"
+  on public.direct_messages for select to authenticated
+  using (auth.uid() = sender_id or auth.uid() = recipient_id);
+
+drop policy if exists "Players can send direct messages" on public.direct_messages;
+create policy "Players can send direct messages"
+  on public.direct_messages for insert to authenticated
+  with check (auth.uid() = sender_id and sender_id <> recipient_id);
+
+create or replace function public.enforce_direct_message_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  latest_message_at timestamptz;
+begin
+  perform 1 from auth.users where id = new.sender_id for update;
+  select created_at into latest_message_at
+    from public.direct_messages
+    where sender_id = new.sender_id
+    order by created_at desc
+    limit 1;
+
+  if latest_message_at is not null and latest_message_at > now() - interval '3 seconds' then
+    raise exception 'Please wait before sending another message.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists enforce_direct_message_rate_limit on public.direct_messages;
+create trigger enforce_direct_message_rate_limit
+  before insert on public.direct_messages
+  for each row execute function public.enforce_direct_message_rate_limit();
+revoke all on function public.enforce_direct_message_rate_limit() from public, anon, authenticated;
+
 grant usage on schema public to anon, authenticated;
 grant select on public.player_scores to anon, authenticated;
 grant insert, update on public.player_scores to authenticated;
@@ -348,3 +404,5 @@ grant select, insert, update on public.player_profiles to authenticated;
 grant select on public.chat_messages to anon, authenticated;
 grant insert, delete on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;
+revoke all on public.direct_messages from anon, authenticated;
+grant select, insert on public.direct_messages to authenticated;
