@@ -915,6 +915,29 @@ function playerPresenceText(lastSeenAt) {
   return `Last present at ${time} · ${date}`;
 }
 
+function formatMessageTimestamp(timestamp) {
+  const messageDate = new Date(timestamp);
+  const today = new Date();
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  const ageInDays = (
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) -
+    Date.UTC(messageDate.getFullYear(), messageDate.getMonth(), messageDate.getDate())
+  ) / 86400000;
+  const isSameDate = (first, second) =>
+    first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate();
+  const day = ageInDays > 7
+    ? messageDate.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })
+    : isSameDate(messageDate, today)
+      ? 'Today'
+      : isSameDate(messageDate, tomorrow)
+        ? 'Tomorrow'
+        : messageDate.toLocaleDateString([], { weekday: 'long' });
+  const time = messageDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `${day}, ${time}`;
+}
+
 function encodeStoragePath(path) {
   return path.split('/').map(encodeURIComponent).join('/');
 }
@@ -1223,7 +1246,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
       const timestamp = document.createElement('time');
       timestamp.className = 'chat-time';
       timestamp.dateTime = row.created_at;
-      timestamp.textContent = new Date(row.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      timestamp.textContent = formatMessageTimestamp(row.created_at);
       meta.append(timestamp);
       bubble.append(meta);
       if (row.image_path) {
@@ -1395,10 +1418,7 @@ async function loadDirectMessages() {
       bubble.textContent = message.message;
       const timestamp = document.createElement('time');
       timestamp.dateTime = message.created_at;
-      timestamp.textContent = new Date(message.created_at).toLocaleTimeString([], {
-        hour: 'numeric',
-        minute: '2-digit'
-      });
+      timestamp.textContent = formatMessageTimestamp(message.created_at);
       item.append(bubble, timestamp);
       if (message.sender_id === userId) {
         const deleteButton = document.createElement('button');
