@@ -192,6 +192,7 @@
       </div>
     </div>
     <button id="playerProfileMessageButton" class="auth-submit-button" type="button" hidden>Send a text</button>
+    <button id="playerProfileBlockButton" class="auth-submit-button" type="button" hidden>Block player</button>
   </dialog>
   <dialog id="communityDialog" class="profile-dialog community-dialog" aria-labelledby="communityTitle">
     <div class="profile-dialog-header">
@@ -237,6 +238,7 @@
           <h3 id="directMessageRecipient" class="direct-message-heading"></h3>
           <ol id="directMessageList" class="direct-message-list" aria-live="polite"></ol>
           <form id="directMessageForm" class="chat-form">
+            <p id="directMessageBlockedNotice" class="profile-note" hidden></p>
             <label class="profile-field" for="directMessageInput">Message (up to 1000 characters; optional with an image)</label>
             <textarea id="directMessageInput" name="message" maxlength="1000" rows="2"></textarea>
             <label class="chat-image-upload" for="directMessageImageInput">
