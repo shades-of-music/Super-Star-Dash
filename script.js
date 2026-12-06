@@ -2629,3 +2629,17 @@ document.addEventListener('click', (event) => {
   deleteBtn.addEventListener('click', () => {
     li.remove();
   });
+
+  async function checkMessage(playerText) {
+  // Calls your Supabase function, which talks to moderationapi.com
+  const { data, error } = await supabase.functions.invoke('moderate', {
+    body: { text: playerText }
+  });
+
+  if (error) {
+    console.error("Moderation error:", error);
+    return "review"; // Holds message if something goes wrong
+  }
+
+  return data.action; // Returns "allow", "review", or "reject"
+}
