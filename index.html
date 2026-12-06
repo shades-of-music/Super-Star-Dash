@@ -222,8 +222,8 @@
         <label class="profile-field" for="chatMessageInput">Message (up to 300 characters; optional with an image)</label>
         <textarea id="chatMessageInput" name="message" maxlength="300" rows="2"></textarea>
         <label class="chat-image-upload" for="chatImageInput">
-          Attach image (.png, .jpeg, or .webp; up to 2 MB)
-          <input id="chatImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp">
+          Attach image (.png, .jpeg, .gif, or .webp; up to 2 MB)
+          <input id="chatImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
         </label>
         <button id="chatSendButton" class="auth-submit-button" type="submit">Send message</button>
       </form>
@@ -243,7 +243,7 @@
             <textarea id="directMessageInput" name="message" maxlength="1000" rows="2"></textarea>
             <label class="chat-image-upload" for="directMessageImageInput">
               Attach image (.png, .jpeg, or .webp; up to 2 MB)
-              <input id="directMessageImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp">
+              <input id="directMessageImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp, image/gif">
             </label>
             <button id="directMessageSendButton" class="auth-submit-button" type="submit">Send message</button>
           </form>

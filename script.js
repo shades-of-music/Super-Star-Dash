@@ -693,7 +693,7 @@ const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
 const CHAT_IMAGES_BUCKET = 'chat-images';
 const MAX_CHAT_IMAGE_SIZE = 2 * 1024 * 1024;
-const CHAT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const CHAT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp','image/gif']);
 const DIRECT_MESSAGE_IMAGES_BUCKET = 'direct-message-images';
 const MAX_DIRECT_MESSAGE_LENGTH = 1000;
 const ACTIVE_PRESENCE_WINDOW_MS = 5 * 60 * 1000;
@@ -2149,7 +2149,7 @@ directMessageForm.addEventListener('submit', async (event) => {
     return;
   }
   if (imageFile && !CHAT_IMAGE_TYPES.has(imageFile.type)) {
-    communityStatus.textContent = 'Choose a PNG, JPEG, or WebP image.';
+    communityStatus.textContent = 'Choose a PNG, JPEG, GIF,or WebP image.';
     directMessageImageInput.focus();
     return;
   }
@@ -2235,7 +2235,7 @@ chatForm.addEventListener('submit', async (event) => {
     return;
   }
   if (imageFile && !CHAT_IMAGE_TYPES.has(imageFile.type)) {
-    communityStatus.textContent = 'Choose a PNG, JPEG, or WebP image.';
+    communityStatus.textContent = 'Choose a PNG, JPEG, WebP, or GIF image.';
     chatImageInput.focus();
     return;
   }
