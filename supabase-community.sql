@@ -345,15 +345,37 @@ create table if not exists public.direct_messages (
   id uuid primary key default gen_random_uuid(),
   sender_id uuid not null references auth.users (id) on delete cascade,
   recipient_id uuid not null references auth.users (id) on delete cascade,
-  message text not null check (char_length(message) between 1 and 1000 and btrim(message) <> ''),
+  message text not null,
+  image_path text,
+  read_at timestamptz,
   created_at timestamptz not null default now(),
   check (sender_id <> recipient_id)
 );
+
+alter table public.direct_messages add column if not exists image_path text;
+alter table public.direct_messages add column if not exists read_at timestamptz;
+alter table public.direct_messages drop constraint if exists direct_messages_message_check;
+alter table public.direct_messages
+  add constraint direct_messages_message_check
+  check (
+    char_length(message) <= 1000
+    and (btrim(message) <> '' or image_path is not null)
+    and (
+      image_path is null
+      or left(image_path, char_length(sender_id::text) + 1) = sender_id::text || '/'
+    )
+  );
 
 create index if not exists direct_messages_sender_created_idx
   on public.direct_messages (sender_id, created_at desc);
 create index if not exists direct_messages_recipient_created_idx
   on public.direct_messages (recipient_id, created_at desc);
+create index if not exists direct_messages_image_path_idx
+  on public.direct_messages (image_path)
+  where image_path is not null;
+create index if not exists direct_messages_unread_idx
+  on public.direct_messages (recipient_id, sender_id)
+  where read_at is null;
 
 alter table public.direct_messages enable row level security;
 
@@ -371,6 +393,34 @@ drop policy if exists "Players can delete their own direct messages" on public.d
 create policy "Players can delete their own direct messages"
   on public.direct_messages for delete to authenticated
   using (auth.uid() = sender_id);
+
+drop policy if exists "Recipients can mark direct messages as read" on public.direct_messages;
+create policy "Recipients can mark direct messages as read"
+  on public.direct_messages for update to authenticated
+  using (auth.uid() = recipient_id)
+  with check (auth.uid() = recipient_id);
+
+create or replace function public.stamp_direct_message_read_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.read_at is null and new.read_at is not null then
+    new.read_at := now();
+  else
+    new.read_at := old.read_at;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists stamp_direct_message_read_at on public.direct_messages;
+create trigger stamp_direct_message_read_at
+  before update of read_at on public.direct_messages
+  for each row execute function public.stamp_direct_message_read_at();
+revoke all on function public.stamp_direct_message_read_at() from public, anon, authenticated;
 
 create or replace function public.enforce_direct_message_rate_limit()
 returns trigger
@@ -402,6 +452,54 @@ create trigger enforce_direct_message_rate_limit
   for each row execute function public.enforce_direct_message_rate_limit();
 revoke all on function public.enforce_direct_message_rate_limit() from public, anon, authenticated;
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'direct-message-images',
+  'direct-message-images',
+  false,
+  2097152,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Conversation participants can view direct message images" on storage.objects;
+create policy "Conversation participants can view direct message images"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'direct-message-images'
+    and exists (
+      select 1
+      from public.direct_messages as messages
+      where messages.image_path = storage.objects.name
+        and (auth.uid() = messages.sender_id or auth.uid() = messages.recipient_id)
+    )
+  );
+
+drop policy if exists "Players can upload their own direct message images" on storage.objects;
+create policy "Players can upload their own direct message images"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'direct-message-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and exists (
+      select 1
+      from public.direct_messages as messages
+      where messages.image_path = storage.objects.name
+        and messages.sender_id = auth.uid()
+    )
+  );
+
+drop policy if exists "Players can delete their own direct message images" on storage.objects;
+create policy "Players can delete their own direct message images"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'direct-message-images'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
 grant usage on schema public to anon, authenticated;
 grant select on public.player_scores to anon, authenticated;
 grant insert, update on public.player_scores to authenticated;
@@ -411,3 +509,4 @@ grant insert, delete on public.chat_messages to authenticated;
 grant insert on public.chat_reports to authenticated;
 revoke all on public.direct_messages from anon, authenticated;
 grant select, insert, delete on public.direct_messages to authenticated;
+grant update (read_at) on public.direct_messages to authenticated;

@@ -694,6 +694,7 @@ const MAX_PROFILE_PHOTO_SIZE = 2 * 1024 * 1024;
 const CHAT_IMAGES_BUCKET = 'chat-images';
 const MAX_CHAT_IMAGE_SIZE = 2 * 1024 * 1024;
 const CHAT_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const DIRECT_MESSAGE_IMAGES_BUCKET = 'direct-message-images';
 const MAX_DIRECT_MESSAGE_LENGTH = 1000;
 const ACTIVE_PRESENCE_WINDOW_MS = 5 * 60 * 1000;
 const profileDialog = document.getElementById('profileDialog');
@@ -776,7 +777,11 @@ const directMessageRecipient = document.getElementById('directMessageRecipient')
 const directMessageList = document.getElementById('directMessageList');
 const directMessageForm = document.getElementById('directMessageForm');
 const directMessageInput = document.getElementById('directMessageInput');
+const directMessageImageInput = document.getElementById('directMessageImageInput');
 const directMessageSendButton = document.getElementById('directMessageSendButton');
+const communityImageViewer = document.getElementById('communityImageViewer');
+const communityImageViewerImage = document.getElementById('communityImageViewerImage');
+const closeCommunityImageViewer = document.getElementById('closeCommunityImageViewer');
 let authMode = 'sign-in';
 let authSession = null;
 let chatRefreshTimer = null;
@@ -787,6 +792,8 @@ let pendingChatDeleteButton = null;
 let selectedDirectMessageUserId = null;
 let selectedDirectMessageName = '';
 let directMessageLoadId = 0;
+let directMessageImageObserver = null;
+const directMessageImageUrls = new Map();
 
 class AuthRequestError extends Error {
   constructor(message, status) {
@@ -938,6 +945,27 @@ function formatMessageTimestamp(timestamp) {
         : messageDate.toLocaleDateString([], { weekday: 'long' });
   const time = messageDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return `${day}, ${time}`;
+}
+
+function openCommunityImage(image) {
+  const imageSource = image.currentSrc || image.src;
+  if (!imageSource || communityImageViewer.open) return;
+  communityImageViewerImage.src = imageSource;
+  communityImageViewerImage.alt = image.alt;
+  communityImageViewer.showModal();
+}
+
+function makeCommunityImageInteractive(image) {
+  image.tabIndex = 0;
+  image.setAttribute('role', 'button');
+  image.setAttribute('aria-label', `${image.alt}. Enlarge image`);
+}
+
+function handleCommunityImageKeydown(event) {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  if (!event.target.matches('img.chat-image, img.direct-message-image')) return;
+  event.preventDefault();
+  openCommunityImage(event.target);
 }
 
 function encodeStoragePath(path) {
@@ -1167,6 +1195,7 @@ function updateDirectMessageAccess() {
   directMessageContent.hidden = !signedIn;
   if (!signedIn) {
     directMessageLoadId += 1;
+    clearDirectMessageImageUrls();
     selectedDirectMessageUserId = null;
     selectedDirectMessageName = '';
     directMessageConversations.replaceChildren();
@@ -1214,7 +1243,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
         (row.image_path || null) === currentMessages[index].imagePath
       )
     ) {
-      communityStatus.textContent = '.';
+      communityStatus.textContent = '';
       return;
     }
 
@@ -1224,7 +1253,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
       empty.className = 'profile-note';
       empty.textContent = 'No messages yet. Start the conversation!';
       chatMessages.append(empty);
-      communityStatus.textContent = '.';
+      communityStatus.textContent = '';
       return;
     }
     orderedRows.forEach((row) => {
@@ -1258,6 +1287,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
         image.alt = `Image shared by ${row.display_name}`;
         image.loading = 'lazy';
         image.decoding = 'async';
+        makeCommunityImageInteractive(image);
         image.addEventListener('error', () => {
           const unavailable = document.createElement('span');
           unavailable.className = 'chat-image-error';
@@ -1299,7 +1329,7 @@ async function loadChatMessages({ forceBottom = false } = {}) {
     } else {
       chatMessages.scrollTop = previousScrollTop;
     }
-    communityStatus.textContent = '.';
+    communityStatus.textContent = '';
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
   }
@@ -1336,7 +1366,7 @@ async function loadDirectMessages() {
   try {
     const messages = await dataRequest(
       'direct_messages',
-      `select=id,sender_id,recipient_id,message,created_at&or=(sender_id.eq.${encodeURIComponent(userId)},recipient_id.eq.${encodeURIComponent(userId)})&order=created_at.desc&limit=200`
+      `select=id,sender_id,recipient_id,message,image_path,created_at,read_at&or=(sender_id.eq.${encodeURIComponent(userId)},recipient_id.eq.${encodeURIComponent(userId)})&order=created_at.desc&limit=200`
     );
     if (loadId !== directMessageLoadId || authSession?.user?.id !== userId) return;
     const peers = new Map();
@@ -1384,7 +1414,7 @@ async function loadDirectMessages() {
       title.textContent = name;
       const preview = document.createElement('span');
       preview.textContent = latestMessage
-        ? `${latestMessage.sender_id === userId ? 'You: ' : ''}${latestMessage.message}`
+        ? `${latestMessage.sender_id === userId ? 'You: ' : ''}${latestMessage.message || (latestMessage.image_path ? 'Image' : '')}`
         : 'Start a conversation';
       button.append(title, preview);
       const item = document.createElement('li');
@@ -1400,34 +1430,91 @@ async function loadDirectMessages() {
     directMessageRecipient.textContent = selectedDirectMessageName;
     directMessageThread.hidden = false;
     const peerId = selectedDirectMessageUserId;
-    const thread = await dataRequest(
+    await dataRequest(
       'direct_messages',
-      `select=id,sender_id,recipient_id,message,created_at&or=(and(sender_id.eq.${encodeURIComponent(userId)},recipient_id.eq.${encodeURIComponent(peerId)}),and(sender_id.eq.${encodeURIComponent(peerId)},recipient_id.eq.${encodeURIComponent(userId)}))&order=created_at.desc&limit=200`
+      `sender_id=eq.${encodeURIComponent(peerId)}&recipient_id=eq.${encodeURIComponent(userId)}&read_at=is.null`,
+      {
+        method: 'PATCH',
+        prefer: 'return=minimal',
+        body: { read_at: new Date().toISOString() }
+      }
     );
     if (loadId !== directMessageLoadId || authSession?.user?.id !== userId) return;
+    const thread = await dataRequest(
+      'direct_messages',
+      `select=id,sender_id,recipient_id,message,image_path,created_at,read_at&or=(and(sender_id.eq.${encodeURIComponent(userId)},recipient_id.eq.${encodeURIComponent(peerId)}),and(sender_id.eq.${encodeURIComponent(peerId)},recipient_id.eq.${encodeURIComponent(userId)}))&order=created_at.desc&limit=200`
+    );
+    if (loadId !== directMessageLoadId || authSession?.user?.id !== userId) return;
+    const orderedThread = thread.reverse();
+    const currentEntries = Array.from(directMessageList.querySelectorAll('.direct-message-entry'));
+    if (
+      (orderedThread.length === 0 &&
+        currentEntries.length === 0 &&
+        directMessageList.firstElementChild?.classList.contains('profile-note')) ||
+      (orderedThread.length > 0 &&
+        orderedThread.length === currentEntries.length &&
+        orderedThread.every((message, index) =>
+          String(message.id) === currentEntries[index].dataset.messageId &&
+          message.message === currentEntries[index].dataset.message &&
+          (message.image_path || '') === currentEntries[index].dataset.imagePath &&
+          (message.read_at || '') === currentEntries[index].dataset.readAt
+        ))
+    ) return;
+
+    clearDirectMessageImageUrls();
     directMessageList.replaceChildren();
-    if (!thread.length) {
+    if (!orderedThread.length) {
       const empty = document.createElement('li');
       empty.className = 'profile-note';
       empty.textContent = 'Start your conversation with a message.';
       directMessageList.append(empty);
     }
-    thread.reverse().forEach((message) => {
+    orderedThread.forEach((message) => {
       const item = document.createElement('li');
       item.className = `direct-message-entry ${message.sender_id === userId ? 'direct-message-entry--own' : ''}`;
-      const bubble = document.createElement('p');
+      item.dataset.messageId = String(message.id);
+      item.dataset.message = message.message;
+      item.dataset.imagePath = message.image_path || '';
+      item.dataset.readAt = message.read_at || '';
+      const bubble = document.createElement('div');
       bubble.className = 'direct-message-bubble';
-      bubble.textContent = message.message;
+      if (message.image_path) {
+        const image = document.createElement('img');
+        image.className = 'direct-message-image';
+        image.alt = `Image shared by ${message.sender_id === userId ? 'you' : selectedDirectMessageName}`;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        makeCommunityImageInteractive(image);
+        image.dataset.storagePath = message.image_path;
+        image.dataset.loadId = String(loadId);
+        bubble.append(image);
+        if (directMessageImageObserver) directMessageImageObserver.observe(image);
+        else {
+          loadDirectMessageImage(image, message.image_path, loadId)
+            .catch(() => showDirectMessageImageError(image));
+        }
+      }
+      if (message.message) {
+        const text = document.createElement('p');
+        text.className = 'direct-message-text';
+        text.textContent = message.message;
+        bubble.append(text);
+      }
       const timestamp = document.createElement('time');
       timestamp.dateTime = message.created_at;
       timestamp.textContent = formatMessageTimestamp(message.created_at);
       item.append(bubble, timestamp);
       if (message.sender_id === userId) {
+        const readReceipt = document.createElement('span');
+        readReceipt.className = 'direct-message-read-status';
+        readReceipt.textContent = message.read_at ? 'Read' : 'Sent';
+        item.append(readReceipt);
         const deleteButton = document.createElement('button');
         deleteButton.className = 'chat-delete-button';
         deleteButton.type = 'button';
         deleteButton.dataset.deleteId = message.id;
         deleteButton.dataset.deleteType = 'direct-message';
+        deleteButton.dataset.imagePath = message.image_path || '';
         deleteButton.textContent = '×';
         deleteButton.setAttribute('aria-label', 'Delete your direct message');
         deleteButton.title = 'Delete direct message';
@@ -1450,6 +1537,84 @@ function openDirectMessage(userId, displayName) {
   playerProfileDialog.close();
   if (!communityDialog.open) communityDialog.showModal();
   selectCommunityTab('messages');
+}
+
+async function loadDirectMessageImage(image, path, loadId) {
+  let objectUrl = directMessageImageUrls.get(path);
+  if (!objectUrl) {
+    const response = await fetch(
+      `${SUPABASE_URL}/storage/v1/object/${DIRECT_MESSAGE_IMAGES_BUCKET}/${encodeStoragePath(path)}`,
+      {
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${authSession.access_token}`
+        }
+      }
+    );
+    if (!response.ok) {
+      if (response.status === 401) clearAuthSession();
+      const text = await response.text();
+      let responseBody = null;
+      try {
+        responseBody = JSON.parse(text);
+      } catch {
+        responseBody = { message: text };
+      }
+      throw new Error(responseBody?.message || 'Unable to load direct message image.');
+    }
+    objectUrl = URL.createObjectURL(await response.blob());
+    if (!image.isConnected || loadId !== directMessageLoadId) {
+      URL.revokeObjectURL(objectUrl);
+      return;
+    }
+    directMessageImageUrls.set(path, objectUrl);
+  }
+  if (!image.isConnected || loadId !== directMessageLoadId) return;
+  image.dataset.objectUrl = objectUrl;
+  image.src = objectUrl;
+}
+
+function showDirectMessageImageError(image) {
+  if (!image.isConnected) return;
+  const unavailable = document.createElement('span');
+  unavailable.className = 'chat-image-error';
+  unavailable.textContent = 'Image unavailable';
+  image.replaceWith(unavailable);
+}
+
+function clearDirectMessageImageUrls() {
+  directMessageList.querySelectorAll('.direct-message-image').forEach((image) => {
+    directMessageImageObserver?.unobserve(image);
+  });
+  directMessageImageUrls.forEach((url) => URL.revokeObjectURL(url));
+  directMessageImageUrls.clear();
+}
+
+if ('IntersectionObserver' in window) {
+  directMessageImageObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      const image = entry.target;
+      if (entry.isIntersecting) {
+        if (image.dataset.loaded === 'true') return;
+        directMessageImageObserver.unobserve(image);
+        loadDirectMessageImage(image, image.dataset.storagePath, Number(image.dataset.loadId))
+          .then(() => {
+            if (!image.isConnected || !image.src) return;
+            image.dataset.loaded = 'true';
+            directMessageImageObserver.observe(image);
+          })
+          .catch(() => showDirectMessageImageError(image));
+      } else if (image.dataset.loaded === 'true') {
+        const path = image.dataset.storagePath;
+        const objectUrl = image.dataset.objectUrl;
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        directMessageImageUrls.delete(path);
+        image.removeAttribute('src');
+        delete image.dataset.objectUrl;
+        delete image.dataset.loaded;
+      }
+    });
+  }, { root: directMessageList, rootMargin: '100px' });
 }
 
 function saveAuthSession(session) {
@@ -1919,6 +2084,19 @@ communityDialog.addEventListener('close', () => {
   chatDeleteConfirm.hidden = true;
 });
 
+closeCommunityImageViewer.addEventListener('click', () => {
+  communityImageViewer.close();
+});
+
+communityImageViewer.addEventListener('click', (event) => {
+  if (event.target === communityImageViewer) communityImageViewer.close();
+});
+
+communityImageViewer.addEventListener('close', () => {
+  communityImageViewerImage.removeAttribute('src');
+  communityImageViewerImage.alt = '';
+});
+
 leaderboardTab.addEventListener('click', () => selectCommunityTab('leaderboard'));
 chatTab.addEventListener('click', () => selectCommunityTab('chat'));
 directMessagesTab.addEventListener('click', () => selectCommunityTab('messages'));
@@ -1941,6 +2119,11 @@ directMessageConversations.addEventListener('click', (event) => {
 });
 
 directMessageList.addEventListener('click', (event) => {
+  const image = event.target.closest('img.direct-message-image');
+  if (image) {
+    openCommunityImage(image);
+    return;
+  }
   const deleteButton = event.target.closest('button[data-delete-id]');
   if (!deleteButton || !authSession?.user) return;
   pendingChatDeleteButton = deleteButton;
@@ -1956,30 +2139,68 @@ directMessageForm.addEventListener('submit', async (event) => {
     return;
   }
   const message = directMessageInput.value.trim();
-  if (!message || message.length > MAX_DIRECT_MESSAGE_LENGTH) {
-    communityStatus.textContent = 'Write a message up to 1000 characters.';
+  const imageFile = directMessageImageInput.files?.[0] || null;
+  if (!message && !imageFile) {
+    communityStatus.textContent = 'Write a message or attach an image.';
+    return;
+  }
+  if (message.length > MAX_DIRECT_MESSAGE_LENGTH) {
+    communityStatus.textContent = 'Messages can be up to 1000 characters.';
+    return;
+  }
+  if (imageFile && !CHAT_IMAGE_TYPES.has(imageFile.type)) {
+    communityStatus.textContent = 'Choose a PNG, JPEG, or WebP image.';
+    directMessageImageInput.focus();
+    return;
+  }
+  if (imageFile && imageFile.size > MAX_CHAT_IMAGE_SIZE) {
+    communityStatus.textContent = 'Direct message images must be 2 MB or smaller.';
+    directMessageImageInput.focus();
     return;
   }
 
   directMessageSendButton.disabled = true;
-  communityStatus.textContent = 'Sending direct message…';
+  directMessageImageInput.disabled = true;
+  communityStatus.textContent = imageFile ? 'Sending direct message and image…' : 'Sending direct message…';
   try {
+    const imagePath = imageFile ? `${authSession.user.id}/${crypto.randomUUID()}` : null;
     await dataRequest('direct_messages', '', {
       method: 'POST',
       prefer: 'return=minimal',
       body: {
         sender_id: authSession.user.id,
         recipient_id: selectedDirectMessageUserId,
-        message
+        message,
+        image_path: imagePath
       }
     });
+    if (imageFile) {
+      try {
+        await storageRequest(
+          `object/${DIRECT_MESSAGE_IMAGES_BUCKET}/${encodeStoragePath(imagePath)}`,
+          { method: 'POST', body: imageFile, contentType: imageFile.type }
+        );
+      } catch (uploadError) {
+        try {
+          await dataRequest(
+            'direct_messages',
+            `image_path=eq.${encodeURIComponent(imagePath)}&sender_id=eq.${encodeURIComponent(authSession.user.id)}`,
+            { method: 'DELETE', prefer: 'return=minimal' }
+          );
+        } catch (cleanupError) {
+          console.warn('Unable to remove the direct message record after image upload failed:', cleanupError);
+        }
+        throw uploadError;
+      }
+    }
     directMessageForm.reset();
-    communityStatus.textContent = 'Direct message sent.';
+    communityStatus.textContent = imageFile ? 'Direct message and image sent.' : 'Direct message sent.';
     await loadDirectMessages();
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
   } finally {
     directMessageSendButton.disabled = false;
+    directMessageImageInput.disabled = false;
   }
 });
 
@@ -2059,6 +2280,11 @@ chatForm.addEventListener('submit', async (event) => {
 });
 
 chatMessages.addEventListener('click', async (event) => {
+    const image = event.target.closest('img.chat-image');
+    if (image) {
+      openCommunityImage(image);
+      return;
+    }
   const profileLink = event.target.closest('button[data-player-id]');
   if (profileLink) {
     openPlayerProfile(profileLink.dataset.playerId);
@@ -2104,6 +2330,9 @@ chatMessages.addEventListener('click', async (event) => {
   }
 });
 
+directMessageList.addEventListener('keydown', handleCommunityImageKeydown);
+chatMessages.addEventListener('keydown', handleCommunityImageKeydown);
+
 chatDeleteCancelButton.addEventListener('click', () => {
   const deleteButton = pendingChatDeleteButton;
   pendingChatDeleteButton = null;
@@ -2138,6 +2367,20 @@ chatDeleteConfirmButton.addEventListener('click', async () => {
     pendingChatDeleteButton = null;
     chatDeleteConfirm.hidden = true;
     if (isDirectMessage) {
+      const imagePath = deleteButton.dataset.imagePath;
+      if (imagePath) {
+        const imageUrl = directMessageImageUrls.get(imagePath);
+        if (imageUrl) URL.revokeObjectURL(imageUrl);
+        directMessageImageUrls.delete(imagePath);
+        try {
+          await storageRequest(
+            `object/${DIRECT_MESSAGE_IMAGES_BUCKET}/${encodeStoragePath(imagePath)}`,
+            { method: 'DELETE' }
+          );
+        } catch (imageError) {
+          console.warn('Direct message deleted, but its image could not be removed:', imageError);
+        }
+      }
       directMessageLoadId += 1;
       await loadDirectMessages();
       return;

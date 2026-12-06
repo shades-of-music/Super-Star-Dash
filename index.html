@@ -237,14 +237,22 @@
           <h3 id="directMessageRecipient" class="direct-message-heading"></h3>
           <ol id="directMessageList" class="direct-message-list" aria-live="polite"></ol>
           <form id="directMessageForm" class="chat-form">
-            <label class="profile-field" for="directMessageInput">Message (up to 1000 characters)</label>
-            <textarea id="directMessageInput" name="message" maxlength="1000" rows="2" required></textarea>
+            <label class="profile-field" for="directMessageInput">Message (up to 1000 characters; optional with an image)</label>
+            <textarea id="directMessageInput" name="message" maxlength="1000" rows="2"></textarea>
+            <label class="chat-image-upload" for="directMessageImageInput">
+              Attach image (.png, .jpeg, or .webp; up to 2 MB)
+              <input id="directMessageImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp">
+            </label>
             <button id="directMessageSendButton" class="auth-submit-button" type="submit">Send message</button>
           </form>
         </section>
       </div>
       <p class="profile-note">Direct messages are private to the two players in the conversation.</p>
     </section>
+  </dialog>
+  <dialog id="communityImageViewer" class="community-image-viewer" aria-label="Enlarged community image">
+    <button id="closeCommunityImageViewer" class="community-image-viewer-close" type="button" aria-label="Close image">×</button>
+    <img id="communityImageViewerImage" alt="">
   </dialog>
 	<script src="script.js"></script>
 </body>

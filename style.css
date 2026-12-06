@@ -751,7 +751,6 @@ span{
   max-width: 100%;
   padding: 8px 12px;
   border-radius: 18px 18px 18px 5px;
-  border: 1px solid hsl(var(--chat-user-hue) 68% 42%);
   background: hsl(var(--chat-user-hue) 68% 24%);
   color: #fff;
 }
@@ -805,6 +804,17 @@ span{
   object-fit: contain;
 }
 
+.chat-image,
+.direct-message-image {
+  cursor: zoom-in;
+}
+
+.chat-image:focus-visible,
+.direct-message-image:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
 .chat-image + .chat-message {
   margin-top: 8px;
 }
@@ -825,6 +835,7 @@ span{
   align-self: flex-start;
   padding: 4px 8px;
   background: #f34741ce;
+  box-shadow: none;
   color: var(--text);
   font-size: .9rem;
 }
@@ -998,7 +1009,6 @@ span{
   max-width: 100%;
   margin: 0;
   padding: 8px 12px;
-  border: 1px solid rgba(137, 167, 255, 0.35);
   border-radius: 16px 16px 16px 5px;
   background: #263757;
   color: #fff;
@@ -1006,6 +1016,21 @@ span{
   overflow-wrap: anywhere;
   line-height: 1.4;
   text-align: left;
+}
+
+.direct-message-image {
+  display: block;
+  width: auto;
+  max-width: min(100%, 420px);
+  max-height: 320px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.direct-message-text {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .direct-message-entry--own .direct-message-bubble {
@@ -1017,6 +1042,52 @@ span{
 .direct-message-entry time {
   color: rgba(255, 255, 255, 0.7);
   font-size: 0.65rem;
+}
+
+.direct-message-read-status {
+  color: var(--good);
+  font-size: 0.65rem;
+}
+
+.community-image-viewer[open] {
+  display: grid;
+  place-items: center;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 56px 16px 16px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.94);
+}
+
+.community-image-viewer::backdrop {
+  background: rgba(0, 0, 0, 0.88);
+}
+
+.community-image-viewer > img {
+  display: block;
+  max-width: 96vw;
+  max-height: 90vh;
+  max-height: 90dvh;
+  object-fit: contain;
+}
+
+.community-image-viewer-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 10px;
+  background: #263757;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 1.5rem;
 }
 
 .change .bar1 { transform: translate(0, 8px) rotate(-45deg); }
