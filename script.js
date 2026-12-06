@@ -931,6 +931,8 @@ function formatMessageTimestamp(timestamp) {
     ? messageDate.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })
     : isSameDate(messageDate, today)
       ? 'Today'
+      : ageInDays === 1
+        ? 'Yesterday'
       : isSameDate(messageDate, tomorrow)
         ? 'Tomorrow'
         : messageDate.toLocaleDateString([], { weekday: 'long' });
