@@ -7,9 +7,8 @@
 	const backgroundMusic = document.getElementById('backgroundMusic');
 	const musicTrackLabel = document.getElementById('musicTrackLabel');
 	const musicTracks = [
-	  { title: 'Zeli - Hold It Up To The Light', src: 'audio/zeli-hold-it-up-to-the-light.mp3' },
-	  { title: 'Zeli - Hold It Up To The Light (Instrumental)', src: 'audio/zeli-hold-it-up-to-the-light-instrumental.mp3' }
-	];
+	  { title: 'Tomomi Kato - Stars', src: 'tomomi_kato-stars-274011.mp3' },
+	  ];
 
 	let audioCtx = null;
 	let masterGain = null;
