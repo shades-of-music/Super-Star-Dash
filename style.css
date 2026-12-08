@@ -1032,6 +1032,7 @@ span{
   margin: 8px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-family: Comfortaa;
 }
 
 .direct-message-entry--own .direct-message-bubble {
