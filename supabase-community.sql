@@ -9,8 +9,10 @@ create table if not exists public.player_profiles (
   check (avatar_path is null or avatar_path = user_id::text || '/avatar')
 );
 
-alter table public.player_profiles enable row level security;
+create unique index if not exists player_profiles_display_name_unique_idx
+  on public.player_profiles (lower(btrim(display_name)));
 
+alter table public.player_profiles enable row level security;
 drop policy if exists "Signed-in players can view profiles" on public.player_profiles;
 create policy "Signed-in players can view profiles"
   on public.player_profiles for select to authenticated
@@ -29,6 +31,18 @@ create policy "Players can update their own profile"
     auth.uid() = user_id
     and (avatar_path is null or avatar_path = auth.uid()::text || '/avatar')
   );
+
+create table if not exists public.admins (
+  user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE
+);
+
+create policy "Admins can insert" ON public.your_table
+  FOR INSERT TO authenticated
+  WITH CHECK (exists (SELECT 1 FROM public.admins WHERE user_id = auth.uid()));
+
+create policy "Admins can select all" ON public.your_table
+  FOR SELECT TO authenticated
+  USING (exists (SELECT 1 FROM public.admins WHERE user_id = auth.uid()));
 
 create table if not exists public.player_scores (
   user_id uuid primary key references auth.users (id) on delete cascade,
