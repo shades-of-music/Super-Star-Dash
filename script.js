@@ -7,7 +7,7 @@
 	const backgroundMusic = document.getElementById('backgroundMusic');
 	const musicTrackLabel = document.getElementById('musicTrackLabel');
 	const musicTracks = [
-	  { title: 'Tomomi Kato - Stars', src: 'audio/tonomi-koto-stars-274911.mp3'}
+	  { title: 'Tomomi Kato - Stars', src: 'audio/tomomi-kato-stars-274911.mp3'}
   ];
 
 	let audioCtx = null;
