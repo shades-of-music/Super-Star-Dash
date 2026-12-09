@@ -721,6 +721,7 @@ span{
 .leaderboard-score {
   color: var(--good);
   white-space: nowrap;
+  font-family: Space Mono;
 }
 
 .chat-messages {
@@ -803,6 +804,7 @@ span{
   max-height: 320px;
   border-radius: 12px;
   object-fit: contain;
+  font-family: Comfortaa;
 }
 
 .chat-image,
@@ -916,7 +918,8 @@ span{
   border-radius: 8px;
   background: #0b1020;
   color: var(--text);
-  font: inherit;
+  font-family: Comfortaa;
+  font-size: 1.1rem;
   resize: vertical;
 }
 
@@ -983,6 +986,7 @@ span{
   overflow-wrap: anywhere;
   font-size: 0.8rem;
   font-weight: 400;
+  font-family: Comfortaa;
 }
 
 .direct-message-thread {
@@ -1026,6 +1030,7 @@ span{
   max-height: 320px;
   border-radius: 12px;
   object-fit: contain;
+  font-family: Comfortaa;
 }
 
 .direct-message-text {
