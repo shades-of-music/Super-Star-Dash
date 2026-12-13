@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Image and Music Credits</title>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@300..700&display=swap');
+
     body {
-      font-family: Arial, sans-serif;
+      font-family: 'Space Mono', monospace;
       text-align: center;
       background-color: #000000;
       color: #ffffff;
       margin: 20px;
+      font-size: 1.1rem;
     }
     img {
       max-width: 100%;
@@ -20,12 +24,40 @@
     a {
       color: #7cf3ff;
       text-decoration: none;
+      font-family: Comfortaa;
+      font-size: 1.1rem;
     }
     a:hover {
       text-decoration: underline;
     }
     header{
         color: #7cf3ff;
+    }
+    .button{
+      color:#000000;
+    }
+
+    .button:hover{
+      text-decoration: none;
+    }
+
+    button:hover{
+      transform: translateY(-2px);
+    }
+
+    button{
+      border: none;
+	  border-radius: 10px;
+	  padding: 10px 16px;
+	  font-size: 0.95rem;
+	  font-weight: 700;
+	  letter-spacing: 0.04em;
+	  text-transform: uppercase;
+	  cursor: pointer;
+	  background: linear-gradient(135deg, #7cf3ff, #58a6ff);
+	  color: #000000;
+	  transition: transform 0.15s ease, box-shadow 0.15s ease;
+	  box-shadow: 0 8px 18px rgba(82, 156, 255, 0.35);
     }
   </style>
 </head>
@@ -43,5 +75,8 @@
   Music by <a href="https://pixabay.com/users/sergequadrado-24990007/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=593221">Sergei Chetvertnykh</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=593221">Pixabay</a><br>
   Music by <a href="https://pixabay.com/users/tomomi_kato-23634083/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=274011">Tomomi Kato</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=274011">Pixabay</a><br>
   Music by <a href="https://pixabay.com/users/lofcosmos-36957151/?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=319187">Lof Cosmos</a> from <a href="https://pixabay.com/music//?utm_source=link-attribution&utm_medium=referral&utm_campaign=music&utm_content=319187">Pixabay</a>
+<br>
+<br>
+<button> <a href="https://superstardash.netlify.app" class="button"> << Back to App <<</a></button>
 </body>
 </html>
