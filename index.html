@@ -6,9 +6,9 @@
   <meta name="msvalidate.01" content="62CCEC69E4316A7FBF7734A2943340A4" />
   <meta name="theme-color" content="#00005b" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-	<link rel="stylesheet" href="style.css">
+  <link rel="icon" type="image/png" sizes="1691x1691" href="/icons/saturn-192.jpeg" />
+  <link rel="apple-touch-icon" sizes="1691x1691" href="/icons/saturn-512.jpeg" />
+  <link rel="stylesheet" href="style.css">
   <script>
     (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
@@ -46,12 +46,13 @@
 </form>
     <a href="#help">How to Play</a>
     <a href="https://forms.gle/nsmAjgJ8MP7YbfQr5">Report a bug</a>
+    <a href="superstardash.netlify.app/image-credits.html">Credits</a>
     <button id="profileButton" class="menu-profile-button" type="button">Log in</button>
   </nav>
 <br />
 <br />
 	<div class="topbar">
-	  <div class="title"><span class="sup">Super Star Dash </span></div>
+	  <div class="title"><span class="sup"><i><img src="icons/saturn.png" alt="Saturn icon" class="inline-icon2"> Super Star Dash</span></i> </span></div>
 	  <div class="stats">
 		<div class="badge">⭐️ SCORE:  <strong id="score" class="yo">0</strong></div>
 		<div class="badge">❤️ LIVES: <strong id="lives" class="yo">3</strong></div>
@@ -62,7 +63,7 @@
   <div class="game-shell">
 	  	<details class="about-dropdown" id="about">
   <summary>About The Developer</summary>
-  <p style="font-family: Comfortaa; font-size: 1.1rem; line-height: 1.4;"> My name is Rose. I love web design and have been coding since a young age. As with all of my projects, i would like to remind you that God loves you, and He sent his son to die for you so that you could spend eternity with him! <br> This all started from a vibe coding idea, and turned into reality thanks to Google Gemini and Microsoft Copilot. I also love playing the piano, drawing, or talking to people. You can talk to me via email at <a href="mailto:rosimbungatVBA@outlook.com">rosimbungatVBA@outlook.com</a>. I hope you will enjoy this game!<br><br> In Christ, <br> Rose (sol)</p>
+  <p style="font-family: Comfortaa; font-size: 1.1rem; line-height: 1.4;"> My name is Rose. I love web design and have been coding since a young age. As with all of my projects, i would like to remind you that God loves you, and He sent his son to die for you so that you could spend eternity with him! <br> This all started from a vibe coding idea, and turned into reality thanks to Google Gemini and Microsoft Copilot. I also love playing the piano, drawing, or talking to people. You can talk to me via email at <a href="mailto:rosimbungatVBA@outlook.com">rosimbungatVBA@outlook.com</a>. I hope you will enjoy this game!<br><br> In Christ, <br> Rose (aka sol)</p>
 </details>
 
 	<audio id="backgroundMusic" loop preload="none"></audio>
@@ -85,7 +86,7 @@
   </div>
   <dialog id="profileDialog" class="profile-dialog" aria-labelledby="profileTitle">
     <div class="profile-dialog-header">
-      <h2 id="profileTitle">Player profile</h2>
+      <h2 id="profileTitle">Profile</h2>
       <button id="closeProfileButton" class="dialog-close" type="button" aria-label="Close profile">×</button>
     </div>
     <p id="profileStatus" class="profile-status" role="status" aria-live="polite">Sign in or create an account to view your profile.</p>
@@ -113,7 +114,6 @@
         <div class="auth-provider-divider" aria-hidden="true"><span>or continue with</span></div>
         <div class="auth-provider-buttons">
           <button id="githubSignInButton" class="auth-provider-button" type="button">GitHub</button>
-          <button id="googleSignInButton" class="auth-provider-button" type="button">Google</button>
         </div>
       </div>
       <button id="forgotPasswordButton" class="forgot-password-button" type="button">Forgot password?</button>
@@ -146,13 +146,12 @@
           <p>Top score: <strong id="profileTopScore">0</strong></p>
         </div>
       </div>
-      <p class="profile-note">Your picture, country, and activity are visible to signed-in players.</p>
+      <p class="profile-note">Your picture, country, and activity are visible to other star sailors.</p>
       <section class="provider-connections" aria-labelledby="providerConnectionsTitle">
         <p id="providerConnectionsTitle" class="profile-label">Connected sign-in methods</p>
         <p class="profile-note">Link a provider to sign in to this same account with it.</p>
         <div class="auth-provider-buttons">
           <button id="linkGithubButton" class="auth-provider-button" type="button">Link GitHub</button>
-          <button id="linkGoogleButton" class="auth-provider-button" type="button">Link Google</button>
         </div>
       </section>
       <form id="profilePictureForm">
@@ -182,7 +181,7 @@
   </dialog>
   <dialog id="playerProfileDialog" class="profile-dialog player-profile-dialog" aria-labelledby="playerProfileTitle">
     <div class="profile-dialog-header">
-      <h2 id="playerProfileTitle">Player profile</h2>
+      <h2 id="playerProfileTitle">Star Sailor profile</h2>
       <button id="closePlayerProfileButton" class="dialog-close" type="button" aria-label="Close player profile">×</button>
     </div>
     <p id="playerProfileStatus" class="profile-status" role="status" aria-live="polite"></p>
@@ -203,7 +202,7 @@
   </dialog>
   <dialog id="communityDialog" class="profile-dialog community-dialog" aria-labelledby="communityTitle">
     <div class="profile-dialog-header">
-      <h2 id="communityTitle">Community</h2>
+      <h2 id="communityTitle"> <img src="icons/earth.png" alt="" class="inline-icon">Community</h2>
       <button id="closeCommunityButton" class="dialog-close" type="button" aria-label="Close players">×</button>
     </div>
     <div class="community-tabs" aria-label="Player features">
@@ -256,13 +255,17 @@
           </form>
         </section>
       </div>
-      <p class="profile-note">Direct messages are private to the two players in the conversation.</p>
+      <p class="profile-note">Direct messages are private to the two star sailors in the conversation.</p>
     </section>
   </dialog>
   <dialog id="communityImageViewer" class="community-image-viewer" aria-label="Enlarged community image">
     <button id="closeCommunityImageViewer" class="community-image-viewer-close" type="button" aria-label="Close image">×</button>
     <img id="communityImageViewerImage" alt="">
   </dialog>
+  <br>
+  <footer class="footer-credits">
+    <p>Licensed under the MIT License — see <a href="https://superstardash.netlify.app/LICENSE">LICENSE</a> for full text.</p>
+  </footer>
 	<script src="script.js"></script>
 </body>
 </html>

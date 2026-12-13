@@ -17,6 +17,9 @@
 .about-dropdown{
 	margin: 10px;
 }
+a{
+  color: var(--accent);
+}
 .topbar.scrolled {
   position: fixed;
   top: 0;
@@ -125,13 +128,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 22px;
   position: fixed;
   top: 0;
   left: 50%;
   transform: translateX(-50%);
   width: 90%;
-  max-width: 700px;
+  max-width: 850px;
   padding: 14px 20px;
   box-sizing: border-box;
   z-index: 1000;
@@ -149,6 +152,8 @@
 	  text-transform: uppercase;
 	  color: var(--accent);
 	  font-family: Helvetica;
+    display:inline-flex;
+    gap: 8px;
 	}
 
 	.stats {
@@ -672,6 +677,11 @@ span{
   letter-spacing: 0;
 }
 
+#communityTitle{
+  display:inline-flex;
+  gap: 8px;
+}
+
 .community-panel[hidden] {
   display: none;
 }
@@ -694,7 +704,6 @@ span{
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border: 1px solid rgba(137, 167, 255, 0.25);
   border-radius: 10px;
   background: rgba(11, 16, 32, 0.72);
   overflow-wrap: anywhere;
@@ -909,6 +918,18 @@ span{
 
 .chat-delete-confirm-message{
   color:#FFFFFF;
+}
+
+.footer-credits{
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: rgba(12, 16, 30, 0.7);
+  color: var(--muted);
+  font-size: clamp(0.75rem, 1vw, 0.85rem);
 }
 
 .chat-form textarea {
@@ -1186,6 +1207,18 @@ span{
   .game-shell{
 	  margin: 10px;
   }
+}
+
+.inline-icon {
+  height: 1.25rem; 
+  width: auto; /* Keeps the image from looking squished or stretched */
+  transform: translateY(5px);
+}
+
+.inline-icon2{
+  height: 1.5625rem; 
+  width: auto; /* Keeps the image from looking squished or stretched */
+  transform: translateY(6px);
 }
 
 /* Computers with a mouse use the keyboard, so hide the big touch buttons */

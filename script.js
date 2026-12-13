@@ -7,7 +7,9 @@
 	const backgroundMusic = document.getElementById('backgroundMusic');
 	const musicTrackLabel = document.getElementById('musicTrackLabel');
 	const musicTracks = [
-	  { title: 'Tomomi Kato - Stars', src: 'audio/tomomi-kato-stars-274911.mp3'}
+	  { title: 'Tomomi Kato - Stars', src: 'audio/tomomi-kato-stars-274911.mp3'},
+    { title: 'SergeQuadrado - Night Stars 2', src: 'audio/sergequadrado-night-stars-2-593221.mp3'},
+    { title: 'LofCosmos - Whispering Stars', src: 'audio/lofcosmos-whispering-stars-lofi-319187.mp3'}
   ];
 
 	let audioCtx = null;
@@ -365,8 +367,8 @@
 	function drawBackground() {
 	  ctx.clearRect(0, 0, canvas.width, canvas.height);
 	  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
-	  sky.addColorStop(0, '#152852');
-	  sky.addColorStop(1, '#070c18');
+	  sky.addColorStop(0, '#0d1831');
+	  sky.addColorStop(1, '#020305');
 	  ctx.fillStyle = sky;
 	  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -706,9 +708,7 @@ const signedInProfile = document.getElementById('signedInProfile');
 const authForm = document.getElementById('authForm');
 const oauthSignInOptions = document.getElementById('oauthSignInOptions');
 const githubSignInButton = document.getElementById('githubSignInButton');
-const googleSignInButton = document.getElementById('googleSignInButton');
 const linkGithubButton = document.getElementById('linkGithubButton');
-const linkGoogleButton = document.getElementById('linkGoogleButton');
 const authModeButtons = document.getElementById('authModeButtons');
 const displayNameField = document.getElementById('displayNameField');
 const displayNameInput = document.getElementById('displayNameInput');
@@ -1087,7 +1087,7 @@ async function openPlayerProfile(userId) {
   }
 
   playerProfileDialog.showModal();
-  playerProfileStatus.textContent = 'Loading player profile…';
+  playerProfileStatus.textContent = 'Loading star sailor profile…';
   playerProfileName.textContent = '';
   playerProfilePresence.textContent = '';
   playerProfileCountry.textContent = 'Not set';
@@ -1103,7 +1103,7 @@ async function openPlayerProfile(userId) {
     const profile = profiles[0];
     const score = scores[0];
     if (!profile && !score) {
-      playerProfileStatus.textContent = 'This player profile is unavailable.';
+      playerProfileStatus.textContent = "This star sailor's profile is unavailable.";
       return;
     }
 
@@ -1175,7 +1175,7 @@ async function loadLeaderboard() {
       item.append(rank, name, score);
       leaderboardList.append(item);
     });
-    communityStatus.textContent = 'Top 20 player scores';
+    communityStatus.textContent = 'Top 20 star sailor scores';
   } catch (error) {
     communityStatus.textContent = communityErrorMessage(error);
   }
@@ -1665,8 +1665,6 @@ function renderProfile() {
     profileAvatarFallback.textContent = getPlayerInitials(displayName);
     linkGithubButton.disabled = linkedProviders.has('github');
     linkGithubButton.textContent = linkedProviders.has('github') ? 'GitHub linked' : 'Link GitHub';
-    linkGoogleButton.disabled = linkedProviders.has('google');
-    linkGoogleButton.textContent = linkedProviders.has('google') ? 'Google linked' : 'Link Google';
   }
 }
 
@@ -1800,7 +1798,7 @@ profileNameForm.addEventListener('submit', async (event) => {
         }
       }
     });
-    if (!user?.id) throw new Error('Supabase did not return the updated profile.');
+    if (!user?.id) throw new Error('The server did not return the updated profile.');
 
     saveAuthSession({ ...authSession, user });
     try {
@@ -1951,10 +1949,7 @@ async function startOAuthIdentityLink(provider, button) {
 }
 
 githubSignInButton.addEventListener('click', () => startOAuthSignIn('github'));
-googleSignInButton.addEventListener('click', () => startOAuthSignIn('google'));
 linkGithubButton.addEventListener('click', () => startOAuthIdentityLink('github', linkGithubButton));
-linkGoogleButton.addEventListener('click', () => startOAuthIdentityLink('google', linkGoogleButton));
-
 forgotPasswordButton.addEventListener('click', async () => {
   if (!emailInput.reportValidity()) return;
   requestPasswordReset(emailInput.value.trim(), forgotPasswordButton);
@@ -1999,7 +1994,7 @@ authForm.addEventListener('submit', async (event) => {
         expires_at: Math.floor(Date.now() / 1000) + session.expires_in
       });
       publishBestScore(game.best);
-      profileStatus.textContent = 'Signed in successfully.';
+      profileStatus.textContent = 'Welcome back, star sailor! Your account has successfully been signed in.';
     }
     passwordInput.value = '';
   } catch (error) {
@@ -2158,6 +2153,11 @@ directMessageForm.addEventListener('submit', async (event) => {
     return;
   }
 
+  if (message && !(await isTextSafe(message))) {
+    communityStatus.textContent = 'That message is not allowed. Please keep it friendly!';
+    return;
+  }
+
   directMessageSendButton.disabled = true;
   directMessageImageInput.disabled = true;
   communityStatus.textContent = imageFile ? 'Sending direct message and image…' : 'Sending direct message…';
@@ -2244,6 +2244,11 @@ chatForm.addEventListener('submit', async (event) => {
     return;
   }
 
+  if (message && !(await isTextSafe(message))) {
+    communityStatus.textContent = 'That message is not allowed. Please keep it friendly!';
+    return;
+  }
+  
   chatSendButton.disabled = true;
   chatImageInput.disabled = true;
   communityStatus.textContent = imageFile ? 'Sending message and image…' : 'Sending message…';
@@ -2629,16 +2634,34 @@ document.addEventListener('click', (event) => {
     li.remove();
   });
 
-  async function checkMessage(playerText) {
-  // Calls your Supabase function, which talks to moderationapi.com
-  const { data, error } = await supabase.functions.invoke('moderate', {
-    body: { text: playerText }
-  });
+ async function isTextSafe(text) {
+  const headers = {
+    apikey: SUPABASE_PUBLISHABLE_KEY,
+    'Content-Type': 'application/json'
+  };
 
-  if (error) {
-    console.error("Moderation error:", error);
-    return "review"; // Holds message if something goes wrong
+  if (authSession?.access_token) {
+    headers.Authorization = `Bearer ${authSession.access_token}`;
   }
 
-  return data.action; // Returns "allow", "review", or "reject"
+  const response = await fetch(`${SUPABASE_URL}/functions/v1/moderate`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      text: text,
+      userId: authSession?.user?.id || null
+    })
+  });
+
+  if (!response.ok) {
+    console.error('Moderation check failed');
+    return false;
+  }
+
+  const data = await response.json();
+  const isBlocked =
+    data?.decision === 'reject' ||
+    data?.results?.some((item) => item.flagged || item.score > 0.8);
+
+  return !isBlocked;
 }
