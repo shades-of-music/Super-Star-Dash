@@ -367,7 +367,7 @@
 	function drawBackground() {
 	  ctx.clearRect(0, 0, canvas.width, canvas.height);
 	  const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
-	  sky.addColorStop(0, '#0d1831');
+	  sky.addColorStop(0, '#131c31');
 	  sky.addColorStop(1, '#020305');
 	  ctx.fillStyle = sky;
 	  ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -2665,3 +2665,88 @@ document.addEventListener('click', (event) => {
 
   return !isBlocked;
 }
+
+window.onload = function() {
+  document.getElementById("contactForm").reset();
+};
+
+const formlyContactForm = document.getElementById("contactForm");
+const formlyContactStatus = document.getElementById("contactStatus");
+
+if (formlyContactForm) {
+  formlyContactForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const submitBtn = formlyContactForm.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    if (formlyContactStatus) {
+      formlyContactStatus.hidden = false;
+      formlyContactStatus.textContent = "Sending...";
+    }
+
+    try {
+      const res = await fetch(formlyContactForm.action, {
+        method: formlyContactForm.method || "POST",
+        body: new FormData(formlyContactForm),
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (res.ok) {
+        window.location.href = "thank-you.html";
+      } else {
+        if (submitBtn) submitBtn.disabled = false;
+        if (formlyContactStatus) {
+          formlyContactStatus.textContent = "Couldn't send message. Please try again.";
+        }
+      }
+    } catch (err) {
+      if (submitBtn) submitBtn.disabled = false;
+      if (formlyContactStatus) {
+        formlyContactStatus.textContent = "Network error. Please try again.";
+      }
+    }
+  });
+}
+
+
+const themeToggle = document.getElementById("theme-toggle");
+const root = document.documentElement;
+
+const themes = ["dark", "nebula", "light"];
+const labels = {
+  dark: "✨",
+  nebula: "🔆",
+  light: "☾"
+};
+
+function applyTheme(themeName) {
+  const validTheme = themes.includes(themeName) ? themeName : "dark";
+
+  if (validTheme === "dark") {
+    root.removeAttribute("data-theme");
+  } else {
+    root.setAttribute("data-theme", validTheme);
+  }
+
+  localStorage.setItem("theme", validTheme);
+  if (themeToggle) {
+    themeToggle.textContent = labels[validTheme];
+  }
+}
+
+// Load saved theme on page load
+applyTheme(localStorage.getItem("theme"));
+
+// Cycle to the next mode on click
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    const currentTheme = root.getAttribute("data-theme") || "dark";
+    const currentIndex = themes.indexOf(currentTheme);
+    const nextTheme = themes[(currentIndex + 1) % themes.length];
+    applyTheme(nextTheme);
+  });
+}
+

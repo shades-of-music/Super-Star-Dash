@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thank You!</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Comfortaa:wght@300..700&display=swap');
+
+    body {
+  font-family: 'Comfortaa', monospace;
+  text-align: center;
+  background-color: #000000;
+  color: #ffffff;
+  margin: 0;
+  min-height: 100dvh;
+  padding: 20px;
+  font-size: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes colorShift {
+	  0% { color: #FC4747; }
+	  25% { color: #6D89C7; }
+	  50% { color: #F7A848; }
+	  75% { color: #9236BF; }
+    100% { color: #FC4747; }
+	}
+    h1 {
+      animation: colorShift 8s infinite;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 20px;
+    }
+    a {
+      color: #7cf3ff;
+      text-decoration: none;
+      font-family: Comfortaa;
+      font-size: 1.1rem;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    header{
+        color: #7cf3ff;
+        font-family: 'Space Mono', monospace;
+        font-size: 2rem;
+    }
+    .button:hover{
+      transform: translateY(-2px);
+      text-decoration: none;
+    }
+    b{
+      color: #7cf3ff;
+    }
+
+    .button{
+      border: none;
+	    border-radius: 10px;
+	    padding: 12px 16px;
+	    font-size: 1.1rem;
+	    font-weight: 700;
+	    letter-spacing: 0.04em;
+	    text-transform: uppercase;
+	    cursor: pointer;
+      display: inline-block;
+	    background: linear-gradient(135deg, #7cf3ff, #58a6ff);
+	    color: #000000;
+	    transition: transform 0.15s ease, box-shadow 0.15s ease;
+	    box-shadow: 0 8px 18px rgba(82, 156, 255, 0.35);
+    }
+    .button-text{
+      color: #000000;
+    }
+  </style>
+</head>
+<body>
+    <header>
+      <h1>Thank You!</h1>
+    </header>
+    <br>
+  <p>We will get back to you as soon as possible.</p>
+<br>
+<a href="index.html" class="button"><b class="button-text">&lt;&lt; Back to App &lt;&lt;</b></a>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script>
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (!prefersReducedMotion && typeof confetti === "function") {
+      const yPositions = [0.15, 0.35, 0.55, 0.75, 0.9];
+
+      yPositions.forEach((y, index) => {
+        setTimeout(() => {
+          // Left side fanning inward, stopping closer to the left edge
+          confetti({
+           	particleCount: 250,
+	          spread: 180,
+	          startVelocity: 45,
+	          gravity: 0.7,
+            origin: { x: 0, y },
+            colors: ['#FC4747', '#6D89C7', '#F7A848', '#9236BF']
+          });
+
+          // Right side fanning inward, stopping closer to the right edge
+          confetti({
+           	particleCount: 250,
+	          spread: 180,
+	          startVelocity: 45,
+	          gravity: 0.7,
+            origin: { x: 1, y },
+            colors: ['#FC4747', '#6D89C7', '#F7A848', '#9236BF']
+          });
+        }, index * 80);
+      });
+    }
+  </script>
+
+</body>
+</html>

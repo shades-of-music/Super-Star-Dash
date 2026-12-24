@@ -25,45 +25,58 @@
     <span class="bar3"></span>
   </button>
   <nav id="menu" aria-label="Main menu" hidden>
-    <a href="#">Home</a>
-    <a href="#about">About</a>
+    <a href="#" style="color: var(--text);">Home</a>
+    <a href="#about" style="color: var(--text);">About</a>
     <p id="musicTrackLabel" class="menu-music-track" aria-live="polite"></p>
     <button id="musicToggleButton" class="menu-music-button" type="button" aria-pressed="true">Music: On</button>
-    <button id="formToggleButton" class="form-toggle-button" type="button" aria-label="Open form" aria-controls="contactForm" aria-expanded="false">Contact</button>
-    <form id="contactForm" name="contact" method="POST" data-netlify="true" aria-label="Contact form" hidden>
-  <p>
-    <label>Username:<input type="text" name="name" /></label>
-  </p>
-  <p>
-    <label>Email:<input type="email" name="email" /></label>
-  </p>
-    <p>
-    <label>Message:<input type="text" name="message" /></label>
-  </p>
-  <p>
-    <button type="submit">Send</button>
-  </p>
-</form>
-    <a href="#help">How to Play</a>
-    <a href="https://forms.gle/nsmAjgJ8MP7YbfQr5">Report a bug</a>
-    <a href="https://superstardash.netlify.app/image-credits.html">Credits</a>
-    <button id="profileButton" class="menu-profile-button" type="button">Log in</button>
+    
+    <a href="#help" style="color: var(--text);">How to Play</a>
+    <a href="https://forms.gle/nsmAjgJ8MP7YbfQr5" style="color: var(--text);">Report a bug</a>  
+   <details class="menu-more">
+  <summary>More •••</summary>
+  <div class="menu-more-items">
+    <a href="image-credits.html" style="color: var(--text);">Credits</a>
+    <a href="terms.html" style="color: var(--text);">Terms &amp; <br> Conditions</a>
+    <button id="formToggleButton" class="form-toggle-button" type="button" aria-label="Open form" aria-controls="contactForm" aria-expanded="false" style="color: var(--text);">Contact</button>
+    <form action="https://formly.email/submit" method="POST" id="contactForm" class="contact-form" hidden>
+    <input type="hidden" name="access_key" value="b13e258df52b4d5d89000a9bdb23a409"/>
+      <p>
+        <label>Username:<input type="text" name="name" placeholder="@someone" required /></label>
+      </p>
+      <p>
+        <label>Email:<input type="email" name="email" placeholder="someone@example.com" required /></label>
+      </p>
+      <p>
+        <label>Message:<input type="text" name="message" placeholder="Your message here..." required /></label>
+      </p>
+      <p id="contactStatus" role="status" aria-live="polite" hidden></p>
+      <p>
+        <button type="submit">Send</button>
+      </p>
+
+    </form>
+  </div>
+</details>
+    <button id="profileButton" style="color: var(--acolor); "class="menu-profile-button" type="button">Log in</button>
   </nav>
 <br />
 <br />
 	<div class="topbar">
-	  <div class="title"><span class="sup"><i><img src="icons/saturn.png" alt="Saturn icon" class="inline-icon2"> Super Star Dash</span></i> </span></div>
+	  <div class="title"><span class="sup"><i style="color: var(--title);"><a href="index.html"><img src="icons/favicon.png" alt="Saturn icon" class="inline-icon2"></a> Super Star Dash </i></span> </span></div>
 	  <div class="stats">
 		<div class="badge">⭐️ SCORE:  <strong id="score" class="yo">0</strong></div>
 		<div class="badge">❤️ LIVES: <strong id="lives" class="yo">3</strong></div>
 		<div class="badge">🏆 BEST: <strong id="best" class="yo">0</strong></div>
 	  </div>
 	</div>
+  <button id="theme-toggle" class="theme-toggle-button" type="button">
+  🔆
+</button>
   <div class="game-area">
   <div class="game-shell">
 	  	<details class="about-dropdown" id="about">
-  <summary>About The Developer</summary>
-  <p style="font-family: Comfortaa; font-size: 1.1rem; line-height: 1.4;"> My name is Rose. I love web design and have been coding since a young age. As with all of my projects, i would like to remind you that God loves you, and He sent his son to die for you so that you could spend eternity with him! <br> This all started from a vibe coding idea, and turned into reality thanks to Google Gemini and Microsoft Copilot. I also love playing the piano, drawing, or talking to people. You can talk to me via email at <a href="mailto:rosimbungatVBA@outlook.com">rosimbungatVBA@outlook.com</a>. I hope you will enjoy this game!<br><br> In Christ, <br> Rose (aka sol)</p>
+  <summary style="color: var(--chat-text);">About The Developer</summary>
+  <p style="font-family: Comfortaa; font-size: 1.1rem; line-height: 1.4;"> My name is Rose. I love web design and have been coding since a young age. As with all of my projects, i would like to remind you that God loves you, and He sent his son to die for you so that you could spend eternity with him! <br> This all started from a vibe coding idea, and turned into reality thanks to Google Gemini and Microsoft Copilot. I also love playing the piano, drawing, or talking to people. You can talk to me via email at <a href="mailto:superstardash.netlify.app@hotmail.com">superstardash.netlify.app@hotmail.com</a>. I hope you will enjoy this game!<br><br> In Christ, <br> Rose (aka sol)</p>
 </details>
 
 	<audio id="backgroundMusic" loop preload="none"></audio>
@@ -74,7 +87,7 @@
 	  <button class="help-icon" type="button" aria-label="How to play" onclick="showAlertList()">?</button>
 	  <button id="fullscreenBtn" class="fullscreen-button" type="button">Fullscreen</button>
 	  <button id="communityButton" class="fullscreen-button" type="button">Community</button>
-	  <button id="restartBtn" class="thebutton"type="button">Start</button>
+	  <button id="restartBtn" class="thebutton" type="button">Start</button>
 	  <button id="footerToggleButton" class="footer-toggle-button" type="button" aria-label="Minimize footer" aria-expanded="true"><b>–</b></button></button></button>
 
 	</div>
@@ -248,8 +261,8 @@
             <label class="profile-field" for="directMessageInput">Message (up to 1000 characters; optional with an image)</label>
             <textarea id="directMessageInput" name="message" maxlength="1000" rows="2"></textarea>
             <label class="chat-image-upload" for="directMessageImageInput">
-              Attach image (.png, .jpeg, or .webp; up to 2 MB)
-              <input id="directMessageImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp, image/gif">
+              Attach image (.png, .jpeg, .webp, or .gif; up to 2 MB)
+              <input id="directMessageImageInput" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
             </label>
             <button id="directMessageSendButton" class="auth-submit-button" type="submit">Send message</button>
           </form>
@@ -266,6 +279,6 @@
   <footer class="footer-credits">
     <p>Licensed under the MIT License — see <a href="https://superstardash.netlify.app/LICENSE">LICENSE</a> for full text.</p>
   </footer>
-	<script src="script.js"></script>
+	<script src="script.js" defer></script>
 </body>
 </html>

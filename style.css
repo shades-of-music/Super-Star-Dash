@@ -3,6 +3,7 @@
 
 	* { box-sizing: border-box; }
    :root {
+    --bg-color: #000000;
 	  --bg1: #0b1020;
 	  --bg2: #141d35;
 	  --panel: rgba(16, 20, 38, 0.78);
@@ -10,15 +11,86 @@
 	  --text: #ecf3ff;
 	  --muted: #b6caef;
 	  --accent: #7cf3ff;
-	  --accent2: #ffb454;
+	  --accent2: #141d35;
 	  --danger: #ff6b7d;
 	  --good: #7dffb4;
+    --color: #7cf3ff;
+    --button-bg: linear-gradient(135deg, #7cf3ff, #58a6ff);
+    --button-text: #06121f;
+    --background: rgba(10, 13, 24, 0.5);
+    --badge-bg: rgba(88, 166, 255, 1);
+    --title: #7cf3ff;
+    --communitydialog-bg: #141d35;
+    --leaderboardentry-bg: rgba(11, 16, 32, 0.72);
+    --chat-text: #ecf3ff;
+    --tab-text: #ecf3ff;
+    --footer-bg: rgba(12, 16, 30, 0.7);
+    --footer2-bg: rgba(12, 16, 30, 0.7);
+    --acolor: #06121f;
+    --active: #06121f;
 	}
+
+[data-theme="nebula"] {
+  --bg-color: #140826;
+  --bg1: #1e0b3a;
+  --bg2: #2d1254;
+  --panel: rgba(28, 12, 52, 0.82);
+  --panel-border: rgba(255, 110, 199, 0.45);
+  --text: #f7e8ff;
+  --muted: #d6b8f0;
+  --accent: #ff6ec7;
+  --accent2: #9d7bff;
+  --background: rgba(20, 8, 38, 0.55);
+  --badge-bg: #ff6ec7;
+  --color: #d6b8f0;
+  --button-bg: linear-gradient(135deg, #ff6ec7, #7b61ff);
+  --button-text: #ffffff;
+  --title: #ff8ad4;
+  --communitydialog-bg: #000000;
+  --leaderboardentry-bg: rgba(11, 16, 32, 0.72);
+  --chat-text: #f7e8ff;
+  --tab-text: #f7e8ff;
+  --footer-bg: rgba(12, 16, 30, 0.7);
+  --footer2-bg: rgba(12, 16, 30, 0.7);
+  --acolor: #f7e8ff;
+  --active: #f7e8ff;
+}
+
+[data-theme="light"] {
+  --bg-color: #79BFE0;
+  --bg1: #e9eff8;
+  --bg2: #dce5f2;
+  --panel: rgba(37, 99, 235, 0.88);
+  --panel-border: rgba(29, 78, 216, 0.25);
+  --text: #0f172a;
+  --muted: #475569;
+  --accent: #0284c7;
+  --accent2: #e0e0e0;
+  --danger: #dc2626;
+  --good: #059669;
+  --color: #FFFFFF;
+  --button-bg: linear-gradient(135deg, #0284c7, #2563eb);
+  --button-text: #ffffff;
+  --background: rgba(10, 13, 24, 0);
+  --badge-bg: #2563eb;
+  --title: #0369a1;
+  --communitydialog-bg: #79BFE0;
+  --leaderboardentry-bg: #49839E;
+  --chat-text: #ecf3ff;
+  --tab-text: #ecf3ff;
+  --footer-bg: rgba(12, 16, 30, 0.9);
+  --footer2-bg: rgba(12, 16, 30, 0);
+  --acolor: #0f172a;
+  --active: #ecf3ff;
+}
+
+
 .about-dropdown{
 	margin: 10px;
 }
 a{
-  color: var(--accent);
+  color: #7cf3ff;
+  text-decoration: none;
 }
 .topbar.scrolled {
   position: fixed;
@@ -47,7 +119,7 @@ a{
 	  color: var(--text);
 	  overflow-x: hidden;
 	  overflow-y: visible;
-	  background-color: #000000;
+	  background-color: var(--bg-color);
 	}
 
 	body {
@@ -70,10 +142,11 @@ a{
 	  max-width: 94vw;
 	  background: var(--panel);
 	  border: 1px solid var(--panel-border);
-	  border-radius: 18px;
+	  border-radius: 20px;
 	  box-shadow: 0 20px 50px rgba(0,0,0,0.45);
 	  backdrop-filter: blur(12px);
 	  position: relative;
+    overflow: hidden;
 	  text-align: center;
 	  margin: 30px;
 }
@@ -112,6 +185,25 @@ a{
   display: none; /* Hidden on large screens by default */
 }
 
+strong {
+  color: var(--tab-text);
+}
+.theme-toggle-button {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  background: #06121f;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  border-radius: 50%;
+  box-shadow: none;
+  height: 60px;
+  width: 60px;
+  font-size: 1.4rem;
+  z-index: 50;
+}
+
 @media (max-width: 430px) {
   .help {
 	display: none; /* Hides the long text on phones */
@@ -138,7 +230,7 @@ a{
   padding: 14px 20px;
   box-sizing: border-box;
   z-index: 1000;
-  background: rgba(10, 13, 24, 0.5);
+  background: var(--background);
   border-radius: 0 0 12px 12px;
 }
 	.yo{
@@ -150,7 +242,7 @@ a{
 	  font-weight: 700;
 	  letter-spacing: 0.05em;
 	  text-transform: uppercase;
-	  color: var(--accent);
+	  color: var(--title);
 	  font-family: Helvetica;
     display:inline-flex;
     gap: 8px;
@@ -164,8 +256,7 @@ a{
 	  font-family: Comfortaa;
 	}
 	.thebutton{
-		padding: 15px;
-		font-size: 20px;
+    font-size: 16px;
 		margin: 10px;
 	}
 	.fullscreen-button {
@@ -173,7 +264,7 @@ a{
 	}
 
 	.badge {
-	  background: rgba(88, 166, 255, 1);
+	  background: var(--badge-bg);
 	  border: 1px solid rgba(88, 166, 255,0.08);
 	  border-radius: 999px;
 	  padding: 6px 10px;
@@ -200,7 +291,7 @@ a{
 	  align-items: center;
 	  gap: 12px;
 	  padding: 14px 18px;
-	  background: rgba(12, 16, 30, 0.7);
+	  background: var(--footer-bg);
 	}
 
 .footer.footer-collapsed {
@@ -261,8 +352,8 @@ a{
 	  letter-spacing: 0.04em;
 	  text-transform: uppercase;
 	  cursor: pointer;
-	  background: linear-gradient(135deg, var(--accent), #58a6ff);
-	  color: #06121f;
+	  background: var(--button-bg);
+	  color: var(--button-text);
 	  transition: transform 0.15s ease, box-shadow 0.15s ease;
 	  box-shadow: 0 8px 18px rgba(82, 156, 255, 0.35);
 	}
@@ -319,27 +410,41 @@ span{
 
 #menu {
   position: fixed;
-  top: 60px;
+  top: 96px; /* Clears the topbar so SCORE, LIVES, and BEST stay visible */
   left: 8px;
-  background: #141d35;
-  color: white;
+  background: var(--accent2);
+  color: var(--text);
   padding: 10px;
   border-radius: 20px;
   z-index: 1500;
-  width: 180px;
+  width: 190px; /* Wide enough so "Terms & Conditions" fits on one line */
 }
+
+#menu * {
+  color: var(--text);
+}
+
+/* Keep the PROFILE button text readable on the blue background */
+#menu button.profile-btn, /* replace with your actual class/id if different */
+#menu .button {
+  color: var(--acolor);
+}
+
 
 #menu[hidden] {
   display: none;
 }
 
+/* Give <summary> the exact same look, padding, and hover state as your menu links */
 #menu a,
-#menu .form-toggle-button {
+#menu .form-toggle-button,
+.menu-more summary {
   color: white;
   text-decoration: none;
   padding: 5px 10px;
   display: block;
   width: 100%;
+  box-sizing: border-box;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -352,8 +457,33 @@ span{
 }
 
 #menu a:hover,
-#menu .form-toggle-button:hover {
+#menu .form-toggle-button:hover,
+.menu-more summary:hover {
   background: #555;
+}
+
+.menu-more summary {
+  list-style: none;
+}
+
+.menu-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-more-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px; /* Matches the spacing of your main menu links */
+  margin-top: 4px;
+  margin-left: 10px;
+  padding-left: 8px;
+  border-left: 2px solid rgba(255, 255, 255, 0.15);
+}
+
+.menu-more-items a,
+.menu-more-items .form-toggle-button {
+  font-size: 0.92rem;
+  white-space: nowrap;
 }
 
 .menu-profile-button {
@@ -393,7 +523,7 @@ span{
   overflow-y: auto;
   padding: 24px;
   color: var(--text);
-  background: #141d35;
+  background: var(--communitydialog-bg);
   border: 1px solid var(--panel-border);
   border-radius: 18px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
@@ -438,12 +568,12 @@ span{
 .auth-mode-button {
   flex: 1;
   background: #263757;
-  color: var(--text);
+  color: var(--tab-text);
 }
 
 .auth-mode-button.active {
   background: linear-gradient(135deg, var(--accent), #58a6ff);
-  color: #06121f;
+  color: var(--active);
 }
 
 .profile-field {
@@ -680,6 +810,7 @@ span{
 #communityTitle{
   display:inline-flex;
   gap: 8px;
+  color: var(--color);
 }
 
 .community-panel[hidden] {
@@ -723,7 +854,7 @@ span{
 }
 
 .leaderboard-name {
-  color: var(--text);
+  color: var(--tab-text);
   font-size: 0.9rem;
 }
 
@@ -846,7 +977,7 @@ span{
 .chat-report-button {
   align-self: flex-start;
   padding: 4px 8px;
-  background: #f34741ce;
+  background: linear-gradient(140deg, rgba(243, 71, 65, .4) 0%, rgba(243, 71, 65, .6) 50%, rgba(243, 71, 65, .8) 100%);
   box-shadow: none;
   color: var(--text);
   font-size: .9rem;
@@ -927,7 +1058,7 @@ span{
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  background: rgba(12, 16, 30, 0.7);
+  background: var(--footer2-bg);
   color: var(--muted);
   font-size: clamp(0.75rem, 1vw, 0.85rem);
 }
@@ -938,7 +1069,7 @@ span{
   border: 1px solid var(--panel-border);
   border-radius: 8px;
   background: #0b1020;
-  color: var(--text);
+  color: var(--chat-text);
   font-family: Comfortaa;
   font-size: 1.1rem;
   resize: vertical;
@@ -1216,9 +1347,9 @@ span{
 }
 
 .inline-icon2{
-  height: 1.5625rem; 
-  width: auto; /* Keeps the image from looking squished or stretched */
-  transform: translateY(6px);
+    height: 28px;
+    width: auto;
+    transform: translateY(6px);
 }
 
 /* Computers with a mouse use the keyboard, so hide the big touch buttons */
