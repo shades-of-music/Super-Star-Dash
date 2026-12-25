@@ -12,6 +12,7 @@
 	  --muted: #b6caef;
 	  --accent: #7cf3ff;
 	  --accent2: #141d35;
+    --accent3: rgb(255, 182, 71);
 	  --danger: #ff6b7d;
 	  --good: #7dffb4;
     --color: #7cf3ff;
@@ -40,6 +41,7 @@
   --muted: #d6b8f0;
   --accent: #ff6ec7;
   --accent2: #9d7bff;
+  --accent3: #9d7bff;
   --background: rgba(20, 8, 38, 0.55);
   --badge-bg: #ff6ec7;
   --color: #d6b8f0;
@@ -66,6 +68,7 @@
   --muted: #475569;
   --accent: #0284c7;
   --accent2: #e0e0e0;
+  --accent3: #e0e0e0;
   --danger: #dc2626;
   --good: #059669;
   --color: #FFFFFF;
@@ -842,7 +845,7 @@ span{
 
 .leaderboard-rank {
   min-width: 2rem;
-  color: var(--accent2);
+  color: var(--accent3);
   font-size: 0.9rem;
   font-weight: 700;
 }
